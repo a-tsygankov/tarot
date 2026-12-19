@@ -28,3 +28,12 @@ describe('spread arrival', () => {
         }
     });
 });
+
+it('keeps card artwork fully opaque in every reveal and arrival keyframe', () => {
+    for (const style of REVEAL_STYLES) {
+        expect(revealKeyframes(style).every(frame => frame.opacity === 1)).toBe(true);
+    }
+    for (const style of ARRIVAL_STYLES) for (const count of [1,3,5]) for (let i=0;i<count;i++) {
+        expect(arrivalKeyframes(style,i,count).every(frame => frame.opacity === 1)).toBe(true);
+    }
+});
