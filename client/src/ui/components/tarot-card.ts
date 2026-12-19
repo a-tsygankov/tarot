@@ -53,7 +53,7 @@ export class TarotCard extends LitElement {
             .flip-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
             .flip-face { position: absolute; inset: 0; background: var(--bg-card, #191422); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
             .flip-back { transform: rotateY(180deg); }
-            .card-frame.two-sided { perspective: 850px; overflow: visible; }
+            .card-frame.two-sided { perspective: 850px; overflow: visible; background: transparent; border-color: transparent; }
             .card-frame.two-sided .flip-face { overflow: hidden; border-radius: inherit; }
             .card-frame.two-sided .flip-stage { border-radius: inherit; }
             .card-frame svg {
