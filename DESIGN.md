@@ -6,10 +6,10 @@ Source of truth: client/src/ui/components/card-spread.ts and tarot-card.ts.
 - 3 cards: Past, Present, Future; fan with larger center, tilted outer cards, existing narrow portrait sizing.
 - 5 cards: Core above; Challenge, Past, Future in middle; Guidance below; existing cross geometry.
 - 1 card: preserve existing insight layout.
-Preserve dimensions, tilts, offsets, order and semantic positions. Do not substitute new layouts when implementing motion. Revealed cards remain opaque; overlapping face-down cards should be translucent so earlier artwork and labels remain readable. Regression check after every reveal.
+Preserve dimensions, tilts, offsets, order and semantic positions. Do not substitute new layouts when implementing motion. All cards are opaque; revealed cards stack above overlapping face-down cards in the fan. Regression check after every reveal.
 ## Experimental UI
 Existing triple-tap Tarot logo debug mode, no admin key. Original remains default for all users. Experimental UI selector appears only while debug mode active; exiting restores Original and cancels effects. Session-local; no backend authorization implications.
-Reveal styles: classic flip, mystical light, physical deal. Pace: relaxed 1200ms, slow 1900ms default, ceremonial 2800ms. These are deliberate ritual transitions, not generic button feedback. Direct controls stay responsive. Honor reduced motion, stable card identity and audio behavior. Do not change the underlying draw or reading result.
+Reveal styles: classic flip, mystical light, physical deal. Pace: relaxed 1200ms, slow 1900ms default, ceremonial 2800ms. Spread arrival: cascade, fan, starlight or none, sharing the total reveal duration. Long-press preview enlarges from the card location and returns at the same pace. These are deliberate ritual transitions, not generic button feedback. Direct controls stay responsive. Honor reduced motion, stable card identity and audio behavior. Do not change the underlying draw or reading result.
 ## iPhone PWA
 Keep headings below status bar/Dynamic Island; fixed navigation above home indicator. Test standalone startup, navigation after scroll, landscape, keyboard, long press, text scaling, and card overlap. The recent missing heading is a regression scenario; actual iPhone verification is required before declaring it resolved. Ensure safe-area changes do not push content off screen.
 ## Acceptance
