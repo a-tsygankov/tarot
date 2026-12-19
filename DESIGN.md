@@ -16,3 +16,5 @@ Keep headings below status bar/Dynamic Island; fixed navigation above home indic
 Baseline and after screenshots at identical theme/deck/viewport; 3 and 5 cards before and after each reveal, portrait and landscape, Original vs Experimental, reduced motion. Run npm ci, npm run typecheck, npm test, npm run build and relevant browser tests in client. Verify production workflow and actual deployed version. Never claim a real device check from emulation.
 ## Agent guidance
 Read https://github.com/a-tsygankov/tools/tree/main/skills for shared skills once merged. Use ui-design, ui-motion, ui-audit and ui-testing for UI changes; ui-research and ui-ai as needed. Record PR, exact commands, screenshots, blockers and next steps. Keep prototypes reversible; preserve current product decisions.
+
+Card artwork must remain fully opaque throughout all arrival, flip and preview animations. Animate geometry and lighting instead; background and metadata may fade independently. Cards may be outside the viewport or edge-on, but must never show background through their surfaces.
