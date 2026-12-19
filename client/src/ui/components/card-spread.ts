@@ -214,6 +214,7 @@ export class CardSpread extends LitElement {
 
     @property({ attribute: false }) services!: AppServices;
     @property({ type: Number }) version = 0;
+    @property({ type: Boolean }) experimentalUi = false;
     @query('dictation-input') private _dictationEl?: DictationInput;
 
     @state() private _dealtCards: Array<{ name: string; position: string; reversed: boolean }> = [];
@@ -245,13 +246,22 @@ export class CardSpread extends LitElement {
         return SPREAD_LAYOUTS[this._spreadSize] ?? SPREAD_LAYOUTS[3];
     }
 
+    private _revealAnimations = new Set<Animation>();
+
+    private _cancelRevealAnimations(): void {
+        for (const animation of this._revealAnimations) animation.cancel();
+        this._revealAnimations.clear();
+    }
+
     override disconnectedCallback(): void {
+        this._cancelRevealAnimations();
         super.disconnectedCallback();
         void this.services?.audioCueService.stopOracleWaiting();
         this.services?.sttService.stop();
     }
 
     override willUpdate(changedProperties: Map<PropertyKey, unknown>): void {
+        if (changedProperties.has('experimentalUi') && !this.experimentalUi) this._cancelRevealAnimations();
         if (changedProperties.has('version') && this.services?.userContext.noReversedCards) {
             this._dealtCards = this._dealtCards.map(card => ({ ...card, reversed: false }));
             this.services.gameContext.normalizeCards(true);
@@ -411,15 +421,18 @@ export class CardSpread extends LitElement {
         this.services.gameContext.addCard({ position, name, reversed });
         // Animate the newly rendered card only. Layout, tilt, dimensions and card
         // ordering remain owned by the original spread and tarot-card components.
+        if (!this.experimentalUi) return;
         void this.updateComplete.then(() => {
-            if (!this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!this.experimentalUi || !this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector('tarot-card');
             if (!target || typeof target.animate !== 'function') return;
-            target.animate([
+            const animation = target.animate([
                 { opacity: 0.4, transform: 'perspective(700px) rotateY(-82deg) scale(0.96)' },
                 { opacity: 1, transform: 'perspective(700px) rotateY(8deg) scale(1.015)', offset: 0.78 },
                 { opacity: 1, transform: 'perspective(700px) rotateY(0deg) scale(1)' },
             ], { duration: 440, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            this._revealAnimations.add(animation);
+            void animation.finished.catch(() => {}).finally(() => this._revealAnimations.delete(animation));
         });
     }
 
