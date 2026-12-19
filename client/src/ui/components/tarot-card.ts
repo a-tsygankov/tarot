@@ -329,7 +329,7 @@ export class TarotCard extends LitElement {
         this.previewReleaseTimer = setTimeout(() => {
             this.previewState = 'closing';
             if (this.experimentalPreview) this.animatePreview(false);
-            else this.previewCardElement?.classList.add('closing');
+            else if (this.previewMotionDuration > 0) this.previewCardElement?.classList.add('closing');
             void this.audioCueService?.playCardPreviewClose();
             this.previewCloseTimer = setTimeout(() => {
                 this.previewState = 'closed';
@@ -444,7 +444,7 @@ export class TarotCard extends LitElement {
         const rect = card.getBoundingClientRect(), origin = this.previewOrigin;
         const dx = origin ? origin.left + origin.width / 2 - rect.left - rect.width / 2 : 0;
         const dy = origin ? origin.top + origin.height / 2 - rect.top - rect.height / 2 : 0;
-        const scale = origin && rect.width ? Math.min(1, origin.width / rect.width) : .45;
+        const scale = origin && rect.width ? Math.min(1, this.width / rect.width) : .45;
         const small = { opacity: .85, transform: `translate(${dx}px, calc(${dy}px - 2vh)) rotate(${this.tiltDeg}deg) scale(${scale})` };
         const large = { opacity: 1, transform: 'translateY(-2vh) scale(1)' };
         const duration = this.previewMotionDuration;
