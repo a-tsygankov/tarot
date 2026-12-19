@@ -13,3 +13,18 @@ describe('card motion presets', () => {
         }
     });
 });
+
+import { ARRIVAL_STYLES, arrivalKeyframes, arrivalTiming } from './card-motion.js';
+
+describe('spread arrival', () => {
+    it('settles all styles and shares total reveal pace for 1, 3 and 5 cards', () => {
+        for (const style of ARRIVAL_STYLES) for (const count of [1,3,5]) {
+            const frames = arrivalKeyframes(style, count - 1, count);
+            expect(frames.at(-1)?.opacity).toBe(1);
+            for (const pace of REVEAL_PACES) {
+                const timing = arrivalTiming(pace, count-1, count);
+                expect(Number(timing.duration) + Number(timing.delay)).toBeCloseTo(REVEAL_DURATIONS[pace]);
+            }
+        }
+    });
+});
