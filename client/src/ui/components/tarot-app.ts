@@ -46,7 +46,13 @@ export class TarotApp extends LitElement {
                 /* Keep content clear of the Dynamic Island / notch when run as an
                    iOS PWA (apple-mobile-web-app-status-bar-style: black-translucent
                    makes the status bar overlay the app). */
+                box-sizing: border-box;
                 padding-top: env(safe-area-inset-top, 0px);
+            }
+
+            :host([ios-standalone]) {
+                /* WebKit can report zero inset during standalone startup. */
+                padding-top: max(env(safe-area-inset-top, 0px), 56px);
             }
 
             .screen {
@@ -570,7 +576,12 @@ export class TarotApp extends LitElement {
     }
 
     navigate(screen: AppScreen): void {
+        if (this._screen === screen) return;
         this._screen = screen;
+        // A long previous screen must not leave the next heading above the viewport.
+        void this.updateComplete.then(() => {
+            if (this.isConnected && this._screen === screen) window.scrollTo(0, 0);
+        });
     }
 
     private _tapCount = 0;
@@ -578,6 +589,7 @@ export class TarotApp extends LitElement {
     private _bottomBarLastTouchMs = 0;
 
     override render() {
+        this.toggleAttribute('ios-standalone', this._isStandalone && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
         return html`
             <star-background></star-background>
 
