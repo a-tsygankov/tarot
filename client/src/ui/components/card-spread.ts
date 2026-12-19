@@ -119,6 +119,12 @@ export class CardSpread extends LitElement {
                 cursor: default;
             }
 
+            /* Keep overlapping face-down cards translucent until revealed. */
+            .cards-row.three-card .card-slot.undealt.active { opacity: 0.58; }
+            .cards-row.three-card .card-slot.undealt.inactive { opacity: 0.32; }
+            .cards-row.three-card .card-slot.dealt { opacity: 1; }
+            .spread-title { flex-shrink: 0; text-align: center; line-height: 1.35; }
+
             .question-section {
                 width: min(100%, 340px);
                 box-sizing: border-box;
@@ -277,7 +283,7 @@ export class CardSpread extends LitElement {
 
         return html`
             <div class="spread-container">
-                <div class="display-text" style="font-size:1.1em;">
+                <div class="display-text spread-title" style="font-size:1.1em;">
                     ${this._spreadSize}-Card Spread
                 </div>
 
@@ -388,8 +394,8 @@ export class CardSpread extends LitElement {
         const canDeal = index === this._dealtCards.length;
         return html`
             <div
-                class="card-slot"
-                style="${slotStyle} opacity: ${canDeal ? 1 : 0.4}"
+                class="card-slot undealt ${canDeal ? 'active' : 'inactive'}"
+                style="${slotStyle} ${this._spreadSize === 3 ? '' : `opacity: ${canDeal ? 1 : 0.4}`} "
             >
                 <tarot-card
                     face="back"
