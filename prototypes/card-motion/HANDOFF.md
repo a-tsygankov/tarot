@@ -1,0 +1,2 @@
+# Card motion lab
+Open index.html directly or serve this directory with python -m http.server 8000. Isolated CSS/WAAPI-style transition baseline (CSS only), illustrative symbols and three-card spread. No production client or worker changes. Next: inspect existing card components and deck assets, preserve actual reading state and deck semantics, evaluate Anime.js only where coordinated timelines justify dependency, implement keyboard/reduced-motion tests and compare screenshots. 2026-12-18: prototype authored; browser rendering and runtime not verified.
