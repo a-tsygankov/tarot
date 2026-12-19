@@ -524,7 +524,7 @@ export class TarotApp extends LitElement {
     @state() private _availableUiRelease: UiRelease | null = null;
     private _stopUiWatch?: () => void;
     @state() private _debugMode = false;
-    @state() private _experimentalUi = false;
+    @state() private _experimentalUi = true;
     @state() private _revealStyle: RevealStyle = 'classic';
     @state() private _revealPace: RevealPace = 'slow';
     @state() private _arrivalStyle: ArrivalStyle = 'cascade';
@@ -634,17 +634,17 @@ export class TarotApp extends LitElement {
                         .revealPace=${this._revealPace}
                         .arrivalStyle=${this._arrivalStyle}
                         @arrival-style-changed=${(e: CustomEvent<ArrivalStyle>) => {
-                            if (this._debugMode && this._experimentalUi && ARRIVAL_STYLES.includes(e.detail)) this._arrivalStyle = e.detail;
+                            if (this._experimentalUi && ARRIVAL_STYLES.includes(e.detail)) this._arrivalStyle = e.detail;
                         }}
                         @reveal-style-changed=${(e: CustomEvent<RevealStyle>) => {
-                            if (this._debugMode && REVEAL_STYLES.includes(e.detail)) this._revealStyle = e.detail;
+                            if (this._experimentalUi && REVEAL_STYLES.includes(e.detail)) this._revealStyle = e.detail;
                         }}
                         @reveal-pace-changed=${(e: CustomEvent<RevealPace>) => {
-                            if (this._debugMode && REVEAL_PACES.includes(e.detail)) this._revealPace = e.detail;
+                            if (this._experimentalUi && REVEAL_PACES.includes(e.detail)) this._revealPace = e.detail;
                         }}
-                        .experimentalUi=${this._debugMode && this._experimentalUi}
+                        .experimentalUi=${this._experimentalUi}
                         @experimental-ui-changed=${(e: CustomEvent<boolean>) => {
-                            if (this._debugMode) this._experimentalUi = e.detail === true;
+                            this._experimentalUi = e.detail === true;
                         }}
                         @close=${this._toggleSettings}
                         @language-changed=${this._onLanguageOrToneChanged}
@@ -712,7 +712,7 @@ export class TarotApp extends LitElement {
                         .revealStyle=${this._revealStyle}
                         .revealPace=${this._revealPace}
                         .arrivalStyle=${this._arrivalStyle}
-                        .experimentalUi=${this._debugMode && this._experimentalUi}
+                        .experimentalUi=${this._experimentalUi}
                         .version=${this._readingVersion}
                         @reading-ready=${this._onReadingReady}
                         @loading=${(e: CustomEvent) => { this._isLoading = e.detail; }}
@@ -824,7 +824,6 @@ export class TarotApp extends LitElement {
             if (this._tapTimer) clearTimeout(this._tapTimer);
             this._tapCount = 0;
             this._debugMode = !this._debugMode;
-            if (!this._debugMode) this._experimentalUi = false;
             if (!this._debugMode && this._debugConsole?.isOpen) {
                 this._debugConsole.toggle();
             }
