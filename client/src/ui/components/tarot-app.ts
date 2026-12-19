@@ -1,3 +1,4 @@
+import { watchUiRelease, reloadForUiUpdate, type UiRelease } from '../../services/UiUpdate/ui-update.js';
 import { ARRIVAL_STYLES, type ArrivalStyle } from './card-motion.js';
 import { REVEAL_STYLES, REVEAL_PACES, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css, nothing } from 'lit';
@@ -520,6 +521,8 @@ export class TarotApp extends LitElement {
     private _services!: AppServices;
 
     @state() private _screen: AppScreen = 'home';
+    @state() private _availableUiRelease: UiRelease | null = null;
+    private _stopUiWatch?: () => void;
     @state() private _debugMode = false;
     @state() private _experimentalUi = false;
     @state() private _revealStyle: RevealStyle = 'classic';
@@ -538,6 +541,16 @@ export class TarotApp extends LitElement {
 
     override connectedCallback(): void {
         super.connectedCallback();
+        if (!import.meta.env.DEV && !this._stopUiWatch) {
+            this._stopUiWatch = watchUiRelease(
+                { ui: CONFIG.version, build: import.meta.env.VITE_UI_BUILD },
+                import.meta.env.BASE_URL + 'version.json',
+                result => {
+                    if (result.status === 'update') this._availableUiRelease = result.release;
+                    if (result.status === 'current') this._availableUiRelease = null;
+                },
+            );
+        }
         this._standaloneMql = window.matchMedia('(display-mode: standalone)');
         this._isStandalone = this._standaloneMql.matches
             || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -547,6 +560,8 @@ export class TarotApp extends LitElement {
     }
 
     override disconnectedCallback(): void {
+        this._stopUiWatch?.();
+        this._stopUiWatch = undefined;
         super.disconnectedCallback();
         this._standaloneMql?.removeEventListener('change', this._onStandaloneChange);
         window.removeEventListener('beforeinstallprompt', this._onBeforeInstallPrompt as EventListener);
@@ -599,6 +614,12 @@ export class TarotApp extends LitElement {
             <star-background></star-background>
 
             <div class="screen">
+                ${this._availableUiRelease && this._screen === 'home' && !this._isLoading && !this._settingsOpen ? html`
+                    <div role="status" style="position:relative;margin:0.5em 0;padding:0.75em;border:1px solid var(--border-bright);border-radius:10px;background:var(--bg-card);color:var(--text);display:flex;align-items:center;gap:0.6em;flex-wrap:wrap;">
+                        <span style="flex:1">UI update available · ${CONFIG.version} → ${this._availableUiRelease.ui}</span>
+                        <button class="btn btn-ghost" @click=${reloadForUiUpdate}>Update now</button>
+                    </div>
+                ` : nothing}
                 ${this._renderScreen()}
             </div>
 

@@ -18,3 +18,6 @@ Baseline and after screenshots at identical theme/deck/viewport; 3 and 5 cards b
 Read https://github.com/a-tsygankov/tools/tree/main/skills for shared skills once merged. Use ui-design, ui-motion, ui-audit and ui-testing for UI changes; ui-research and ui-ai as needed. Record PR, exact commands, screenshots, blockers and next steps. Keep prototypes reversible; preserve current product decisions.
 
 Card artwork must remain fully opaque throughout all arrival, flip and preview animations. Animate geometry and lighting instead; background and metadata may fade independently. Cards may be outside the viewport or edge-on, but must never show background through their surfaces.
+
+## UI update behavior
+Compare the bundled UI version and build SHA with the same-origin network-only /tarot/version.json on startup, foreground and reconnect. Offer an explicit update on Home only when idle and settings closed. Never interrupt a reading or silently reload. Preserve Piper service worker and voice caches; it does not intercept the release manifest or shell. Offline check failure is non-blocking. UI release checks do not depend on API compatibility version.
