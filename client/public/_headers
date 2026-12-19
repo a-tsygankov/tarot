@@ -1,0 +1,6 @@
+/tarot/version.json
+  Cache-Control: no-store
+/tarot/
+  Cache-Control: no-cache
+/tarot/index.html
+  Cache-Control: no-cache
