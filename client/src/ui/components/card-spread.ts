@@ -397,6 +397,9 @@ export class CardSpread extends LitElement {
     }
 
     private _dealCard(position: string): void {
+        // Guard repeated/stale activation while Lit is scheduling the next render.
+        if (this._loading || position !== this._positions[this._dealtCards.length]) return;
+        const index = this._dealtCards.length;
         const name = this._drawRandomCard();
         const reversed = this.services.userContext.noReversedCards ? false : Math.random() < 0.3;
 
@@ -406,6 +409,18 @@ export class CardSpread extends LitElement {
 
         // Add to game context
         this.services.gameContext.addCard({ position, name, reversed });
+        // Animate the newly rendered card only. Layout, tilt, dimensions and card
+        // ordering remain owned by the original spread and tarot-card components.
+        void this.updateComplete.then(() => {
+            if (!this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector('tarot-card');
+            if (!target || typeof target.animate !== 'function') return;
+            target.animate([
+                { opacity: 0.4, transform: 'perspective(700px) rotateY(-82deg) scale(0.96)' },
+                { opacity: 1, transform: 'perspective(700px) rotateY(8deg) scale(1.015)', offset: 0.78 },
+                { opacity: 1, transform: 'perspective(700px) rotateY(0deg) scale(1)' },
+            ], { duration: 440, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        });
     }
 
     private _drawRandomCard(): string {
