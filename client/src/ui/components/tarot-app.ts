@@ -1,3 +1,4 @@
+import { ARRIVAL_STYLES, type ArrivalStyle } from './card-motion.js';
 import { REVEAL_STYLES, REVEAL_PACES, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
@@ -523,6 +524,7 @@ export class TarotApp extends LitElement {
     @state() private _experimentalUi = false;
     @state() private _revealStyle: RevealStyle = 'classic';
     @state() private _revealPace: RevealPace = 'slow';
+    @state() private _arrivalStyle: ArrivalStyle = 'cascade';
     @state() private _isLoading = false;
     @state() private _settingsOpen = false;
     @state() private _readingVersion = 0;
@@ -609,6 +611,10 @@ export class TarotApp extends LitElement {
                         .debugMode=${this._debugMode}
                         .revealStyle=${this._revealStyle}
                         .revealPace=${this._revealPace}
+                        .arrivalStyle=${this._arrivalStyle}
+                        @arrival-style-changed=${(e: CustomEvent<ArrivalStyle>) => {
+                            if (this._debugMode && this._experimentalUi && ARRIVAL_STYLES.includes(e.detail)) this._arrivalStyle = e.detail;
+                        }}
                         @reveal-style-changed=${(e: CustomEvent<RevealStyle>) => {
                             if (this._debugMode && REVEAL_STYLES.includes(e.detail)) this._revealStyle = e.detail;
                         }}
@@ -684,6 +690,7 @@ export class TarotApp extends LitElement {
                         .services=${this._services}
                         .revealStyle=${this._revealStyle}
                         .revealPace=${this._revealPace}
+                        .arrivalStyle=${this._arrivalStyle}
                         .experimentalUi=${this._debugMode && this._experimentalUi}
                         .version=${this._readingVersion}
                         @reading-ready=${this._onReadingReady}
