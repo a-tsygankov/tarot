@@ -513,6 +513,7 @@ export class TarotApp extends LitElement {
 
     @state() private _screen: AppScreen = 'home';
     @state() private _debugMode = false;
+    @state() private _experimentalUi = false;
     @state() private _isLoading = false;
     @state() private _settingsOpen = false;
     @state() private _readingVersion = 0;
@@ -587,6 +588,11 @@ export class TarotApp extends LitElement {
                 <div class="settings-overlay">
                     <settings-panel
                         .services=${this._services}
+                        .debugMode=${this._debugMode}
+                        .experimentalUi=${this._debugMode && this._experimentalUi}
+                        @experimental-ui-changed=${(e: CustomEvent<boolean>) => {
+                            if (this._debugMode) this._experimentalUi = e.detail === true;
+                        }}
                         @close=${this._toggleSettings}
                         @language-changed=${this._onLanguageOrToneChanged}
                         @tone-changed=${this._onLanguageOrToneChanged}
@@ -650,6 +656,7 @@ export class TarotApp extends LitElement {
                 return html`
                     <card-spread
                         .services=${this._services}
+                        .experimentalUi=${this._debugMode && this._experimentalUi}
                         .version=${this._readingVersion}
                         @reading-ready=${this._onReadingReady}
                         @loading=${(e: CustomEvent) => { this._isLoading = e.detail; }}
@@ -761,6 +768,7 @@ export class TarotApp extends LitElement {
             if (this._tapTimer) clearTimeout(this._tapTimer);
             this._tapCount = 0;
             this._debugMode = !this._debugMode;
+            if (!this._debugMode) this._experimentalUi = false;
             if (!this._debugMode && this._debugConsole?.isOpen) {
                 this._debugConsole.toggle();
             }
