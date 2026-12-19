@@ -7,13 +7,13 @@ Source of truth: client/src/ui/components/card-spread.ts and tarot-card.ts.
 - 5 cards: Core above; Challenge, Past, Future in middle; Guidance below; existing cross geometry.
 - 1 card: preserve existing insight layout.
 Preserve dimensions, tilts, offsets, order and semantic positions. Do not substitute new layouts when implementing motion. All cards are opaque; revealed cards stack above overlapping face-down cards in the fan. Regression check after every reveal.
-## Experimental UI
-Existing triple-tap Tarot logo debug mode, no admin key. Original remains default for all users. Experimental UI selector appears only while debug mode active; exiting restores Original and cancels effects. Session-local; no backend authorization implications.
+## Standard modern UI
+Modern (formerly Experimental) is the default for everyone: Classic flip, Cascade deal, Slow 1900ms. Animation controls are available in normal Settings, independent of debug mode; Original is a session-local fallback. Exiting debug does not change motion settings. Existing language preference is preserved. No backend authorization implications.
 Reveal styles: classic flip, mystical light, physical deal. Pace: relaxed 1200ms, slow 1900ms default, ceremonial 2800ms. Spread arrival: cascade, fan, starlight or none, sharing the total reveal duration. Long-press preview enlarges from the card location and returns at the same pace. These are deliberate ritual transitions, not generic button feedback. Direct controls stay responsive. Honor reduced motion, stable card identity and audio behavior. Do not change the underlying draw or reading result.
 ## iPhone PWA
 Keep headings below status bar/Dynamic Island; fixed navigation above home indicator. Test standalone startup, navigation after scroll, landscape, keyboard, long press, text scaling, and card overlap. The recent missing heading is a regression scenario; actual iPhone verification is required before declaring it resolved. Ensure safe-area changes do not push content off screen.
 ## Acceptance
-Baseline and after screenshots at identical theme/deck/viewport; 3 and 5 cards before and after each reveal, portrait and landscape, Original vs Experimental, reduced motion. Run npm ci, npm run typecheck, npm test, npm run build and relevant browser tests in client. Verify production workflow and actual deployed version. Never claim a real device check from emulation.
+Baseline and after screenshots at identical theme/deck/viewport; 3 and 5 cards before and after each reveal, portrait and landscape, Original vs Modern, reduced motion. Run npm ci, npm run typecheck, npm test, npm run build and relevant browser tests in client. Verify production workflow and actual deployed version. Never claim a real device check from emulation.
 ## Agent guidance
 Read https://github.com/a-tsygankov/tools/tree/main/skills for shared skills once merged. Use ui-design, ui-motion, ui-audit and ui-testing for UI changes; ui-research and ui-ai as needed. Record PR, exact commands, screenshots, blockers and next steps. Keep prototypes reversible; preserve current product decisions.
 
