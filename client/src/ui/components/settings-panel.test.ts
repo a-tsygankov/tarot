@@ -46,12 +46,15 @@ describe('experimental motion settings', () => {
             panel.experimentalUi = true;
             await panel.updateComplete;
             const buttons = Array.from(panel.renderRoot.querySelectorAll<HTMLButtonElement>(selector));
-            expect(buttons).toHaveLength(8);
-            let style = '', pace = '';
+            expect(buttons).toHaveLength(12);
+            let style = '', pace = '', arrival = '';
+            panel.addEventListener('arrival-style-changed', e => arrival = (e as CustomEvent<string>).detail);
             panel.addEventListener('reveal-style-changed', e => style = (e as CustomEvent<string>).detail);
             panel.addEventListener('reveal-pace-changed', e => pace = (e as CustomEvent<string>).detail);
             buttons.find(b => b.textContent?.includes('Mystical light'))?.click();
             buttons.find(b => b.textContent?.includes('ceremonial'))?.click();
+            buttons.find(b => b.textContent?.includes('Fan out'))?.click();
+            expect(arrival).toBe('fan');
             expect(style).toBe('mystical');
             expect(pace).toBe('ceremonial');
             panel.debugMode = false;

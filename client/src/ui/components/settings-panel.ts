@@ -1,3 +1,4 @@
+import { ARRIVAL_STYLES, type ArrivalStyle } from './card-motion.js';
 import { REVEAL_STYLES, REVEAL_PACES, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -254,6 +255,7 @@ export class SettingsPanel extends LitElement {
     @property({ type: Boolean }) experimentalUi = false;
     @property() revealStyle: RevealStyle = 'classic';
     @property() revealPace: RevealPace = 'slow';
+    @property() arrivalStyle: ArrivalStyle = 'cascade';
 
     @state() private _language = 'ENG';
     @state() private _tone = 'Mystical';
@@ -330,6 +332,14 @@ export class SettingsPanel extends LitElement {
                                     <button class="option-btn ${this.revealStyle === style ? 'selected' : ''}"
                                         aria-pressed=${this.revealStyle === style}
                                         @click=${() => this._selectMotion('style', style)}>${({classic:'Classic flip', mystical:'Mystical light', deal:'Physical deal'})[style]}</button>
+                                `)}
+                            </div>
+                            <div class="section-label" style="margin-top:1em">Spread arrival</div>
+                            <div class="option-grid">
+                                ${ARRIVAL_STYLES.map(style => html`
+                                    <button class="option-btn ${this.arrivalStyle === style ? 'selected' : ''}"
+                                        aria-pressed=${this.arrivalStyle === style}
+                                        @click=${() => { if (this.debugMode && this.experimentalUi) this.dispatchEvent(new CustomEvent('arrival-style-changed', { detail: style, bubbles: true, composed: true })); }}>${({cascade:'Cascade deal',fan:'Fan out',starlight:'Starlight',none:'No arrival'})[style]}</button>
                                 `)}
                             </div>
                             <div class="section-label" style="margin-top:1em">Animation pace</div>

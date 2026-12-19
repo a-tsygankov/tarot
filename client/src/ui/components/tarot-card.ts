@@ -1,3 +1,4 @@
+import { REVEAL_DURATIONS, type RevealPace } from './card-motion.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -161,6 +162,8 @@ export class TarotCard extends LitElement {
     @property({ type: Boolean }) reversed = false;
     @property() face: CardFace = 'back';
     @property({ type: Boolean }) twoSided = false;
+    @property({ type: Boolean }) experimentalPreview = false;
+    @property() previewPace: RevealPace = 'slow';
     @property() size: CardSize = 'spread';
     @property({ type: Boolean, attribute: 'preview-enabled' }) previewEnabled = false;
     @property({ type: Boolean, attribute: 'activate-on-tap' }) activateOnTap = false;
@@ -183,6 +186,12 @@ export class TarotCard extends LitElement {
     private suppressActivate = false;
     private previewOverlay: HTMLDivElement | null = null;
     private previewCardElement: HTMLDivElement | null = null;
+    private previewAnimations: Animation[] = [];
+    private previewOrigin: DOMRect | null = null;
+    private get previewMotionDuration(): number {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+        return this.experimentalPreview ? REVEAL_DURATIONS[this.previewPace] : 240;
+    }
 
     override render() {
         return html`
@@ -308,6 +317,7 @@ export class TarotCard extends LitElement {
     }
 
     private openPreview(): void {
+        this.previewOrigin = this.renderRoot.querySelector('.card-frame')?.getBoundingClientRect() ?? null;
         this.computePreviewSize();
         this.previewState = 'open';
         this.renderPreviewOverlay();
@@ -318,14 +328,15 @@ export class TarotCard extends LitElement {
         this.clearPreviewCloseTimers();
         this.previewReleaseTimer = setTimeout(() => {
             this.previewState = 'closing';
-            this.previewCardElement?.classList.add('closing');
+            if (this.experimentalPreview) this.animatePreview(false);
+            else if (this.previewMotionDuration > 0) this.previewCardElement?.classList.add('closing');
             void this.audioCueService?.playCardPreviewClose();
             this.previewCloseTimer = setTimeout(() => {
                 this.previewState = 'closed';
                 this.suppressActivate = false;
                 this.teardownPreviewOverlay();
-            }, 240);
-        }, 1000);
+            }, this.previewMotionDuration);
+        }, this.experimentalPreview ? Math.max(1000, this.previewMotionDuration) : 1000);
     }
 
     private clearPreviewCloseTimers(): void {
@@ -340,6 +351,7 @@ export class TarotCard extends LitElement {
         if (this.previewState === 'closing') {
             this.previewState = 'open';
             this.previewCardElement?.classList.remove('closing');
+            if (this.experimentalPreview) this.animatePreview(true);
         }
     }
 
@@ -366,6 +378,7 @@ export class TarotCard extends LitElement {
         overlay.style.position = 'fixed';
         overlay.style.inset = '0';
         overlay.style.background = 'rgba(8, 5, 16, 0.72)';
+        overlay.style.setProperty('--bg-card', getComputedStyle(this).getPropertyValue('--bg-card') || '#191422');
         overlay.style.backdropFilter = 'blur(6px)';
         overlay.style.zIndex = '10000';
         overlay.style.display = 'flex';
@@ -384,7 +397,7 @@ export class TarotCard extends LitElement {
         card.style.background = 'var(--bg-card)';
         card.style.transform = 'translateY(-2vh) scale(1)';
         card.style.transformOrigin = 'center center';
-        card.style.animation = 'tarot-preview-grow 220ms ease-out both';
+        card.style.animation = this.experimentalPreview || this.previewMotionDuration === 0 ? 'none' : 'tarot-preview-grow 220ms ease-out both';
         card.innerHTML = this.renderFaceSvg(420, 725);
 
         const style = document.createElement('style');
@@ -420,9 +433,28 @@ export class TarotCard extends LitElement {
 
         this.previewOverlay = overlay;
         this.previewCardElement = card;
+        if (this.experimentalPreview) this.animatePreview(true);
+    }
+
+    private animatePreview(open: boolean): void {
+        const card = this.previewCardElement, overlay = this.previewOverlay;
+        for (const animation of this.previewAnimations) animation.cancel();
+        this.previewAnimations = [];
+        if (!card || !overlay || typeof card.animate !== 'function' || !this.previewMotionDuration) return;
+        const rect = card.getBoundingClientRect(), origin = this.previewOrigin;
+        const dx = origin ? origin.left + origin.width / 2 - rect.left - rect.width / 2 : 0;
+        const dy = origin ? origin.top + origin.height / 2 - rect.top - rect.height / 2 : 0;
+        const scale = origin && rect.width ? Math.min(1, this.width / rect.width) : .45;
+        const small = { opacity: .85, transform: `translate(${dx}px, calc(${dy}px - 2vh)) rotate(${this.tiltDeg}deg) scale(${scale})` };
+        const large = { opacity: 1, transform: 'translateY(-2vh) scale(1)' };
+        const duration = this.previewMotionDuration;
+        this.previewAnimations = [card.animate(open ? [small, large] : [large, small], { duration, fill: 'both', easing: 'cubic-bezier(.25,.1,.2,1)' }),
+            overlay.animate(open ? [{backgroundColor:'rgba(8,5,16,0)',backdropFilter:'blur(0px)'},{backgroundColor:'rgba(8,5,16,.72)',backdropFilter:'blur(6px)'}] : [{backgroundColor:'rgba(8,5,16,.72)',backdropFilter:'blur(6px)'},{backgroundColor:'rgba(8,5,16,0)',backdropFilter:'blur(0px)'}], {duration,fill:'both',easing:'ease-in-out'})];
     }
 
     private teardownPreviewOverlay(): void {
+        for (const animation of this.previewAnimations) animation.cancel();
+        this.previewAnimations = [];
         this.previewCardElement = null;
         this.previewOverlay?.remove();
         this.previewOverlay = null;

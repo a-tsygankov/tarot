@@ -1,3 +1,4 @@
+import { arrivalKeyframes, arrivalTiming, type ArrivalStyle } from './card-motion.js';
 import { revealKeyframes, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
@@ -120,10 +121,9 @@ export class CardSpread extends LitElement {
                 cursor: default;
             }
 
-            /* Keep overlapping face-down cards translucent until revealed. */
-            .cards-row.three-card .card-slot.undealt.active { opacity: 0.58; }
-            .cards-row.three-card .card-slot.undealt.inactive { opacity: 0.32; }
-            .cards-row.three-card .card-slot.dealt { opacity: 1; }
+            .card-slot.undealt, .card-slot.dealt { opacity: 1; }
+            .cards-row.three-card .card-slot.dealt { z-index: 2; }
+            .card-slot.undealt.active { cursor: pointer; }
             .spread-title { flex-shrink: 0; text-align: center; line-height: 1.35; }
 
             .question-section {
@@ -225,6 +225,7 @@ export class CardSpread extends LitElement {
     @property({ type: Boolean }) experimentalUi = false;
     @property() revealStyle: RevealStyle = 'classic';
     @property() revealPace: RevealPace = 'slow';
+    @property() arrivalStyle: ArrivalStyle = 'cascade';
     @query('dictation-input') private _dictationEl?: DictationInput;
 
     @state() private _dealtCards: Array<{ name: string; position: string; reversed: boolean }> = [];
@@ -257,9 +258,12 @@ export class CardSpread extends LitElement {
     }
 
     private _revealAnimations = new Set<Animation>();
+    private _arrivalAnimations = new Set<Animation>();
     private _flipController = new AbortController();
 
     private _cancelRevealAnimations(): void {
+        for (const animation of this._arrivalAnimations) animation.cancel();
+        this._arrivalAnimations.clear();
         this._flipController.abort();
         this._flipController = new AbortController();
         for (const animation of this._revealAnimations) animation.cancel();
@@ -274,11 +278,25 @@ export class CardSpread extends LitElement {
     }
 
     override willUpdate(changedProperties: Map<PropertyKey, unknown>): void {
-        if ((changedProperties.has('experimentalUi') && !this.experimentalUi) || changedProperties.has('revealStyle') || changedProperties.has('revealPace')) this._cancelRevealAnimations();
+        if ((changedProperties.has('experimentalUi') && !this.experimentalUi) || changedProperties.has('revealStyle') || changedProperties.has('revealPace') || changedProperties.has('arrivalStyle')) this._cancelRevealAnimations();
         if (changedProperties.has('version') && this.services?.userContext.noReversedCards) {
             this._dealtCards = this._dealtCards.map(card => ({ ...card, reversed: false }));
             this.services.gameContext.normalizeCards(true);
         }
+    }
+
+    override updated(changed: Map<PropertyKey, unknown>): void {
+        if (!this.experimentalUi || this.arrivalStyle === 'none' || this._dealtCards.length ||
+            !['experimentalUi', 'arrivalStyle', 'revealPace', 'version'].some(key => changed.has(key)) ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const cards = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.card-slot.undealt tarot-card'));
+        cards.forEach((card, index) => {
+            if (typeof card.animate !== 'function') return;
+            const animation = card.animate(arrivalKeyframes(this.arrivalStyle, index, cards.length),
+                arrivalTiming(this.revealPace, index, cards.length));
+            this._arrivalAnimations.add(animation);
+            void animation.finished.catch(() => {}).finally(() => this._arrivalAnimations.delete(animation));
+        });
     }
 
     override render() {
@@ -386,6 +404,8 @@ export class CardSpread extends LitElement {
                         .reversed=${effectiveReversed}
                         .showMeta=${true}
                         .previewEnabled=${true}
+                        .experimentalPreview=${this.experimentalUi}
+                        .previewPace=${this.revealPace}
                         .audioCueService=${this.services.audioCueService}
                         .width=${this._pixelValue(cardLayout.width)}
                         .height=${this._pixelValue(cardLayout.height)}
@@ -400,13 +420,15 @@ export class CardSpread extends LitElement {
         return html`
             <div
                 class="card-slot undealt ${canDeal ? 'active' : 'inactive'}"
-                style="${slotStyle} ${this._spreadSize === 3 ? '' : `opacity: ${canDeal ? 1 : 0.4}`} "
+                style=${slotStyle}
             >
                 <tarot-card
                     face="back"
                     size=${this._spreadSize === 1 ? 'insight' : 'spread'}
                     .position=${position}
                     .previewEnabled=${true}
+                        .experimentalPreview=${this.experimentalUi}
+                        .previewPace=${this.revealPace}
                     .audioCueService=${this.services.audioCueService}
                     .activateOnTap=${canDeal}
                     .interactive=${canDeal}
@@ -423,6 +445,8 @@ export class CardSpread extends LitElement {
     private _dealCard(position: string): void {
         // Guard repeated/stale activation while Lit is scheduling the next render.
         if (this._loading || position !== this._positions[this._dealtCards.length]) return;
+        for (const animation of this._arrivalAnimations) animation.cancel();
+        this._arrivalAnimations.clear();
         const index = this._dealtCards.length;
         const name = this._drawRandomCard();
         const reversed = this.services.userContext.noReversedCards ? false : Math.random() < 0.3;
