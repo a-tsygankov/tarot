@@ -6,6 +6,7 @@ import type { AppServices } from '../../app/composition-root.js';
 import type { IProgressReporter } from '../../services/IProgressReporter.js';
 import { drawRandomCard } from '../../app/deck.js';
 import './tarot-card.js';
+import type { TarotCard } from './tarot-card.js';
 import './dictation-input.js';
 import type { DictationInput } from './dictation-input.js';
 
@@ -256,8 +257,11 @@ export class CardSpread extends LitElement {
     }
 
     private _revealAnimations = new Set<Animation>();
+    private _flipController = new AbortController();
 
     private _cancelRevealAnimations(): void {
+        this._flipController.abort();
+        this._flipController = new AbortController();
         for (const animation of this._revealAnimations) animation.cancel();
         this._revealAnimations.clear();
     }
@@ -375,6 +379,7 @@ export class CardSpread extends LitElement {
                 <div class="card-slot dealt" style=${slotStyle}>
                     <tarot-card
                         face="front"
+                        .twoSided=${this.experimentalUi && this.revealStyle === 'classic'}
                         size=${this._spreadSize === 1 ? 'insight' : 'spread'}
                         .cardName=${card.name}
                         .position=${card.position}
@@ -431,10 +436,15 @@ export class CardSpread extends LitElement {
         // Animate the newly rendered card only. Layout, tilt, dimensions and card
         // ordering remain owned by the original spread and tarot-card components.
         if (!this.experimentalUi) return;
+        const signal = this._flipController.signal;
         void this.updateComplete.then(() => {
-            if (!this.experimentalUi || !this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector('tarot-card');
+            if (signal.aborted || !this.experimentalUi || !this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector<TarotCard>('tarot-card');
             if (!target || typeof target.animate !== 'function') return;
+            if (this.revealStyle === 'classic') {
+                void target.animateTwoSided(REVEAL_DURATIONS[this.revealPace], signal);
+                return;
+            }
             const animation = target.animate(revealKeyframes(this.revealStyle), {
                 duration: REVEAL_DURATIONS[this.revealPace], easing: 'cubic-bezier(.35,.05,.2,1)',
             });
