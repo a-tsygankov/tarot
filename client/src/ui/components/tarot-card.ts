@@ -49,6 +49,12 @@ export class TarotCard extends LitElement {
                 background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08));
             }
 
+            .flip-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+            .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+            .flip-back { transform: rotateY(180deg); }
+            .card-frame.two-sided { perspective: 850px; overflow: visible; }
+            .card-frame.two-sided .flip-face { overflow: hidden; border-radius: inherit; }
+            .card-frame.two-sided .flip-stage { border-radius: inherit; }
             .card-frame svg {
                 width: 100%;
                 height: 100%;
@@ -154,6 +160,7 @@ export class TarotCard extends LitElement {
     @property() position = '';
     @property({ type: Boolean }) reversed = false;
     @property() face: CardFace = 'back';
+    @property({ type: Boolean }) twoSided = false;
     @property() size: CardSize = 'spread';
     @property({ type: Boolean, attribute: 'preview-enabled' }) previewEnabled = false;
     @property({ type: Boolean, attribute: 'activate-on-tap' }) activateOnTap = false;
@@ -189,7 +196,14 @@ export class TarotCard extends LitElement {
                 @contextmenu=${this.onContextMenu}
                 @click=${this.onClick}
             >
-                <div class="card-frame">${unsafeHTML(this.renderFaceSvg(200, 345))}</div>
+                <div class="card-frame ${this.twoSided && this.face === 'front' ? 'two-sided' : ''}">
+                    ${this.twoSided && this.face === 'front' ? html`
+                        <div class="flip-stage">
+                            <div class="flip-face">${unsafeHTML(this.renderFaceSvg(200, 345))}</div>
+                            <div class="flip-face flip-back" aria-hidden="true">${unsafeHTML(cardBackSvg(200, 345))}</div>
+                        </div>
+                    ` : unsafeHTML(this.renderFaceSvg(200, 345))}
+                </div>
                 ${this.showMeta && this.face === 'front' ? html`
                     <div class="card-meta">
                         <div class="card-name">${this.cardName ?? 'Unknown'}</div>
@@ -199,6 +213,27 @@ export class TarotCard extends LitElement {
                 ` : nothing}
             </div>
         `;
+    }
+
+    async animateTwoSided(duration: number, signal: AbortSignal): Promise<void> {
+        await this.updateComplete;
+        if (signal.aborted || !this.isConnected) return;
+        const stage = this.renderRoot.querySelector<HTMLElement>('.flip-stage');
+        const meta = this.renderRoot.querySelector<HTMLElement>('.card-meta');
+        if (!stage || typeof stage.animate !== 'function') return;
+        const flip = stage.animate([
+            { transform: 'rotateY(-180deg)' },
+            { transform: 'rotateY(-90deg)', offset: .48 },
+            { transform: 'rotateY(0deg)' },
+        ], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
+        const label = meta?.animate([
+            { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 },
+        ], { duration, easing: 'linear' });
+        const cancel = () => { flip.cancel(); label?.cancel(); };
+        signal.addEventListener('abort', cancel, { once: true });
+        try { await Promise.all([flip.finished, label?.finished]); }
+        catch { /* Cancellation settles to the actual revealed state. */ }
+        finally { signal.removeEventListener('abort', cancel); }
     }
 
     private renderFaceSvg(width: number, height: number): string {
