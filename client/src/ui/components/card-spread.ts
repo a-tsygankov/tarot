@@ -1,3 +1,4 @@
+import { revealKeyframes, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { sharedStyles } from '../styles/shared.js';
@@ -215,6 +216,8 @@ export class CardSpread extends LitElement {
     @property({ attribute: false }) services!: AppServices;
     @property({ type: Number }) version = 0;
     @property({ type: Boolean }) experimentalUi = false;
+    @property() revealStyle: RevealStyle = 'classic';
+    @property() revealPace: RevealPace = 'slow';
     @query('dictation-input') private _dictationEl?: DictationInput;
 
     @state() private _dealtCards: Array<{ name: string; position: string; reversed: boolean }> = [];
@@ -261,7 +264,7 @@ export class CardSpread extends LitElement {
     }
 
     override willUpdate(changedProperties: Map<PropertyKey, unknown>): void {
-        if (changedProperties.has('experimentalUi') && !this.experimentalUi) this._cancelRevealAnimations();
+        if ((changedProperties.has('experimentalUi') && !this.experimentalUi) || changedProperties.has('revealStyle') || changedProperties.has('revealPace')) this._cancelRevealAnimations();
         if (changedProperties.has('version') && this.services?.userContext.noReversedCards) {
             this._dealtCards = this._dealtCards.map(card => ({ ...card, reversed: false }));
             this.services.gameContext.normalizeCards(true);
@@ -426,11 +429,9 @@ export class CardSpread extends LitElement {
             if (!this.experimentalUi || !this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector('tarot-card');
             if (!target || typeof target.animate !== 'function') return;
-            const animation = target.animate([
-                { opacity: 0.4, transform: 'perspective(700px) rotateY(-82deg) scale(0.96)' },
-                { opacity: 1, transform: 'perspective(700px) rotateY(8deg) scale(1.015)', offset: 0.78 },
-                { opacity: 1, transform: 'perspective(700px) rotateY(0deg) scale(1)' },
-            ], { duration: 440, easing: 'cubic-bezier(.2,.7,.2,1)' });
+            const animation = target.animate(revealKeyframes(this.revealStyle), {
+                duration: REVEAL_DURATIONS[this.revealPace], easing: 'cubic-bezier(.35,.05,.2,1)',
+            });
             this._revealAnimations.add(animation);
             void animation.finished.catch(() => {}).finally(() => this._revealAnimations.delete(animation));
         });

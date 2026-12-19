@@ -1,3 +1,4 @@
+import { REVEAL_STYLES, REVEAL_PACES, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import { sharedStyles } from '../styles/shared.js';
@@ -514,6 +515,8 @@ export class TarotApp extends LitElement {
     @state() private _screen: AppScreen = 'home';
     @state() private _debugMode = false;
     @state() private _experimentalUi = false;
+    @state() private _revealStyle: RevealStyle = 'classic';
+    @state() private _revealPace: RevealPace = 'slow';
     @state() private _isLoading = false;
     @state() private _settingsOpen = false;
     @state() private _readingVersion = 0;
@@ -589,6 +592,14 @@ export class TarotApp extends LitElement {
                     <settings-panel
                         .services=${this._services}
                         .debugMode=${this._debugMode}
+                        .revealStyle=${this._revealStyle}
+                        .revealPace=${this._revealPace}
+                        @reveal-style-changed=${(e: CustomEvent<RevealStyle>) => {
+                            if (this._debugMode && REVEAL_STYLES.includes(e.detail)) this._revealStyle = e.detail;
+                        }}
+                        @reveal-pace-changed=${(e: CustomEvent<RevealPace>) => {
+                            if (this._debugMode && REVEAL_PACES.includes(e.detail)) this._revealPace = e.detail;
+                        }}
                         .experimentalUi=${this._debugMode && this._experimentalUi}
                         @experimental-ui-changed=${(e: CustomEvent<boolean>) => {
                             if (this._debugMode) this._experimentalUi = e.detail === true;
@@ -656,6 +667,8 @@ export class TarotApp extends LitElement {
                 return html`
                     <card-spread
                         .services=${this._services}
+                        .revealStyle=${this._revealStyle}
+                        .revealPace=${this._revealPace}
                         .experimentalUi=${this._debugMode && this._experimentalUi}
                         .version=${this._readingVersion}
                         @reading-ready=${this._onReadingReady}

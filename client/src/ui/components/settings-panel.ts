@@ -1,3 +1,4 @@
+import { REVEAL_STYLES, REVEAL_PACES, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { sharedStyles } from '../styles/shared.js';
@@ -251,6 +252,8 @@ export class SettingsPanel extends LitElement {
     @property({ attribute: false }) services!: AppServices;
     @property({ type: Boolean }) debugMode = false;
     @property({ type: Boolean }) experimentalUi = false;
+    @property() revealStyle: RevealStyle = 'classic';
+    @property() revealPace: RevealPace = 'slow';
 
     @state() private _language = 'ENG';
     @state() private _tone = 'Mystical';
@@ -288,6 +291,11 @@ export class SettingsPanel extends LitElement {
         }
     }
 
+    private _selectMotion(kind: 'style' | 'pace', value: RevealStyle | RevealPace): void {
+        if (!this.debugMode || !this.experimentalUi) return;
+        this.dispatchEvent(new CustomEvent('reveal-' + kind + '-changed', { detail: value, bubbles: true, composed: true }));
+    }
+
     private _selectExperimentalUi(enabled: boolean): void {
         if (!this.debugMode) return;
         this.dispatchEvent(new CustomEvent<boolean>('experimental-ui-changed', { detail: enabled, bubbles: true, composed: true }));
@@ -314,7 +322,26 @@ export class SettingsPanel extends LitElement {
                                 aria-pressed=${this.experimentalUi}
                                 @click=${() => this._selectExperimentalUi(true)}>Experimental</button>
                         </div>
-                        <p class="dim-text">Card reveal animations. Original spread layouts retained. Resets when debug mode ends.</p>
+                        <p class="dim-text">Original spread layouts retained. Resets when debug mode ends.</p>
+                        ${this.experimentalUi ? html`
+                            <div class="section-label" style="margin-top:1em">Reveal style</div>
+                            <div class="option-grid">
+                                ${REVEAL_STYLES.map(style => html`
+                                    <button class="option-btn ${this.revealStyle === style ? 'selected' : ''}"
+                                        aria-pressed=${this.revealStyle === style}
+                                        @click=${() => this._selectMotion('style', style)}>${({classic:'Classic flip', mystical:'Mystical light', deal:'Physical deal'})[style]}</button>
+                                `)}
+                            </div>
+                            <div class="section-label" style="margin-top:1em">Animation pace</div>
+                            <div class="option-grid">
+                                ${REVEAL_PACES.map(pace => html`
+                                    <button class="option-btn ${this.revealPace === pace ? 'selected' : ''}"
+                                        aria-pressed=${this.revealPace === pace}
+                                        @click=${() => this._selectMotion('pace', pace)}>${pace} · ${REVEAL_DURATIONS[pace]/1000}s</button>
+                                `)}
+                            </div>
+                        ` : ''}
+
                     </div>
                 ` : ''}
                 <!-- Language -->

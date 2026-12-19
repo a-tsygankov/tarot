@@ -33,3 +33,30 @@ describe('experimental UI selector', () => {
         }
     });
 });
+
+describe('experimental motion settings', () => {
+    it('shows styles and pace only with experimental UI active', async () => {
+        const panel = new SettingsPanel();
+        panel.debugMode = true;
+        document.body.append(panel);
+        try {
+            await panel.updateComplete;
+            const selector = '[data-testid="experimental-ui-settings"] button';
+            expect(panel.renderRoot.querySelectorAll(selector)).toHaveLength(2);
+            panel.experimentalUi = true;
+            await panel.updateComplete;
+            const buttons = Array.from(panel.renderRoot.querySelectorAll<HTMLButtonElement>(selector));
+            expect(buttons).toHaveLength(8);
+            let style = '', pace = '';
+            panel.addEventListener('reveal-style-changed', e => style = (e as CustomEvent<string>).detail);
+            panel.addEventListener('reveal-pace-changed', e => pace = (e as CustomEvent<string>).detail);
+            buttons.find(b => b.textContent?.includes('Mystical light'))?.click();
+            buttons.find(b => b.textContent?.includes('ceremonial'))?.click();
+            expect(style).toBe('mystical');
+            expect(pace).toBe('ceremonial');
+            panel.debugMode = false;
+            await panel.updateComplete;
+            expect(panel.renderRoot.querySelectorAll(selector)).toHaveLength(0);
+        } finally { panel.remove(); }
+    });
+});
