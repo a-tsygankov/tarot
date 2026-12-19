@@ -588,8 +588,11 @@ export class TarotApp extends LitElement {
     private _tapTimer: ReturnType<typeof setTimeout> | null = null;
     private _bottomBarLastTouchMs = 0;
 
-    override render() {
+    override updated(): void {
         this.toggleAttribute('ios-standalone', this._isStandalone && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
+    }
+
+    override render() {
         return html`
             <star-background></star-background>
 
