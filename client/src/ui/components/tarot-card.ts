@@ -47,11 +47,11 @@ export class TarotCard extends LitElement {
                 border-radius: 10px;
                 overflow: hidden;
                 border: 1px solid var(--border);
-                background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08));
+                background: var(--bg-card, #191422);
             }
 
             .flip-stage { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-            .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+            .flip-face { position: absolute; inset: 0; background: var(--bg-card, #191422); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
             .flip-back { transform: rotateY(180deg); }
             .card-frame.two-sided { perspective: 850px; overflow: visible; }
             .card-frame.two-sided .flip-face { overflow: hidden; border-radius: inherit; }
@@ -135,7 +135,7 @@ export class TarotCard extends LitElement {
 
             @keyframes preview-grow {
                 from {
-                    opacity: 0;
+                    opacity: 1;
                     transform: translateY(2vh) scale(0.88);
                 }
                 to {
@@ -150,7 +150,7 @@ export class TarotCard extends LitElement {
                     transform: translateY(-2vh) scale(1);
                 }
                 to {
-                    opacity: 0;
+                    opacity: 1;
                     transform: translateY(1vh) scale(0.84);
                 }
             }
@@ -404,7 +404,7 @@ export class TarotCard extends LitElement {
         style.textContent = `
             @keyframes tarot-preview-grow {
                 from {
-                    opacity: 0;
+                    opacity: 1;
                     transform: translateY(2vh) scale(0.88);
                 }
                 to {
@@ -418,7 +418,7 @@ export class TarotCard extends LitElement {
                     transform: translateY(-2vh) scale(1);
                 }
                 to {
-                    opacity: 0;
+                    opacity: 1;
                     transform: translateY(1vh) scale(0.84);
                 }
             }
@@ -445,7 +445,7 @@ export class TarotCard extends LitElement {
         const dx = origin ? origin.left + origin.width / 2 - rect.left - rect.width / 2 : 0;
         const dy = origin ? origin.top + origin.height / 2 - rect.top - rect.height / 2 : 0;
         const scale = origin && rect.width ? Math.min(1, this.width / rect.width) : .45;
-        const small = { opacity: .85, transform: `translate(${dx}px, calc(${dy}px - 2vh)) rotate(${this.tiltDeg}deg) scale(${scale})` };
+        const small = { opacity: 1, transform: `translate(${dx}px, calc(${dy}px - 2vh)) rotate(${this.tiltDeg}deg) scale(${scale})` };
         const large = { opacity: 1, transform: 'translateY(-2vh) scale(1)' };
         const duration = this.previewMotionDuration;
         this.previewAnimations = [card.animate(open ? [small, large] : [large, small], { duration, fill: 'both', easing: 'cubic-bezier(.25,.1,.2,1)' }),
