@@ -249,6 +249,8 @@ export class SettingsPanel extends LitElement {
     ];
 
     @property({ attribute: false }) services!: AppServices;
+    @property({ type: Boolean }) debugMode = false;
+    @property({ type: Boolean }) experimentalUi = false;
 
     @state() private _language = 'ENG';
     @state() private _tone = 'Mystical';
@@ -286,6 +288,11 @@ export class SettingsPanel extends LitElement {
         }
     }
 
+    private _selectExperimentalUi(enabled: boolean): void {
+        if (!this.debugMode) return;
+        this.dispatchEvent(new CustomEvent<boolean>('experimental-ui-changed', { detail: enabled, bubbles: true, composed: true }));
+    }
+
     override render() {
         const speedLabel = `${Number(this._speed).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}×`;
 
@@ -296,6 +303,20 @@ export class SettingsPanel extends LitElement {
                     <button class="btn btn-ghost" @click=${this._close}>✕</button>
                 </div>
 
+                ${this.debugMode ? html`
+                    <div class="panel" data-testid="experimental-ui-settings">
+                        <div class="section-label">UI Version · Debug</div>
+                        <div class="option-grid">
+                            <button class="option-btn ${!this.experimentalUi ? 'selected' : ''}"
+                                aria-pressed=${!this.experimentalUi}
+                                @click=${() => this._selectExperimentalUi(false)}>Original</button>
+                            <button class="option-btn ${this.experimentalUi ? 'selected' : ''}"
+                                aria-pressed=${this.experimentalUi}
+                                @click=${() => this._selectExperimentalUi(true)}>Experimental</button>
+                        </div>
+                        <p class="dim-text">Card reveal animations. Original spread layouts retained. Resets when debug mode ends.</p>
+                    </div>
+                ` : ''}
                 <!-- Language -->
                 <div class="panel">
                     <div class="section-label">Language</div>
