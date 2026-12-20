@@ -283,6 +283,31 @@ export class TarotApp extends LitElement {
                 touch-action: manipulation;
             }
 
+            .screen.has-update {
+                padding-bottom: calc(15rem + env(safe-area-inset-bottom, 0px));
+            }
+
+            .ui-update-banner {
+                grid-column: 1 / -1;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.45rem 0.65rem;
+                padding: 0.6rem 0.75rem;
+                margin-bottom: 0.2rem;
+                border: 1px solid var(--border-bright);
+                border-radius: 10px;
+                background: var(--bg-card);
+                color: var(--text);
+                font-size: 0.9rem;
+                box-sizing: border-box;
+            }
+            .ui-update-banner span { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+            .ui-update-banner small { display: block; color: var(--text-dim); }
+            .ui-update-banner button { min-height: 44px; flex: 0 0 auto; padding: 0.5rem 0.8rem; font-size: 0.9rem; }
+            .ui-update-banner button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+
             .bar-left {
                 display: flex;
                 justify-content: flex-start;
@@ -609,17 +634,16 @@ export class TarotApp extends LitElement {
         this.toggleAttribute('ios-standalone', this._isStandalone && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
     }
 
+    private get _showUiUpdate(): boolean {
+        return !!this._availableUiRelease && this._screen === 'home' && !this._isLoading && !this._settingsOpen && !this._showInstallHelp;
+    }
+
     override render() {
         return html`
             <star-background></star-background>
 
-            <div class="screen">
-                ${this._availableUiRelease && this._screen === 'home' && !this._isLoading && !this._settingsOpen ? html`
-                    <div role="status" style="position:relative;margin:0.5em 0;padding:0.75em;border:1px solid var(--border-bright);border-radius:10px;background:var(--bg-card);color:var(--text);display:flex;align-items:center;gap:0.6em;flex-wrap:wrap;">
-                        <span style="flex:1">UI update available · ${CONFIG.version} → ${this._availableUiRelease.ui}</span>
-                        <button class="btn btn-ghost" @click=${reloadForUiUpdate}>Update now</button>
-                    </div>
-                ` : nothing}
+            <div class="screen ${this._showUiUpdate ? 'has-update' : ''}">
+
                 ${this._renderScreen()}
             </div>
 
@@ -658,6 +682,12 @@ export class TarotApp extends LitElement {
             ${this._showInstallHelp ? this._renderInstallHelp() : nothing}
 
             <div class="bottom-bar" @touchend=${this._preventBottomBarDoubleTapZoom}>
+                ${this._showUiUpdate && this._availableUiRelease ? html`
+                    <div class="ui-update-banner" role="status">
+                        <span>UI update available <small>${CONFIG.version} → ${this._availableUiRelease.ui}</small></span>
+                        <button class="btn btn-primary" @click=${reloadForUiUpdate}>Update now</button>
+                    </div>
+                ` : nothing}
                 <div class="bar-left">
                     ${this._renderInstallButton()}
                     ${this._screen !== 'home' ? html`
