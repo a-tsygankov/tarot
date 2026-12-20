@@ -12,8 +12,9 @@ export function revealKeyframes(style: RevealStyle): Keyframe[] {
             { opacity: 1, transform: 'scale(1)', filter: 'none' },
         ];
         case 'deal': return [
-            { opacity: 1, transform: 'translateY(-28px) rotate(-8deg) scale(.88)' },
-            { opacity: 1, transform: 'translateY(4px) rotate(2deg) scale(1.02)', offset: .72 },
+            { opacity: 1, transform: 'perspective(800px) translate(-36px,-70px) rotate(-12deg) rotateX(19deg) scale(.82)' },
+            { opacity: 1, transform: 'perspective(800px) translate(-18px,-28px) rotate(-5deg) rotateX(8deg) scale(.96)', offset: .38 },
+            { opacity: 1, transform: 'perspective(800px) translate(0,4px) rotate(1deg) rotateX(-3deg) scale(1.015)', offset: .78 },
             { opacity: 1, transform: 'none' },
         ];
         default: return [
@@ -31,7 +32,8 @@ export function arrivalKeyframes(style: ArrivalStyle, index: number, count: numb
     const offset = index - (count - 1) / 2;
     switch (style) {
         case 'cascade': return [
-            { opacity: 1, transform: 'translate(0,-85px) rotate(-12deg) scale(.72)' },
+            { opacity: 1, transform: `perspective(800px) translate(${-offset*28-24}px,-85px) rotate(-12deg) rotateX(22deg) scale(.72)` },
+            { opacity: 1, transform: `perspective(800px) translate(${-offset*12}px,-30px) rotate(-5deg) rotateX(8deg) scale(.94)`, offset: .45 },
             { opacity: 1, transform: 'translate(0,5px) rotate(2deg) scale(1.025)', offset: .78 },
             { opacity: 1, transform: 'none' },
         ];

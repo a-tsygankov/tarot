@@ -21,3 +21,6 @@ Card artwork must remain fully opaque throughout all arrival, flip and preview a
 
 ## UI update behavior
 Compare the bundled UI version and build SHA with the same-origin network-only /tarot/version.json on startup, foreground and reconnect. Offer an explicit update on Home only when idle and settings closed. Never interrupt a reading or silently reload. Preserve Piper service worker and voice caches; it does not intercept the release manifest or shell. Offline check failure is non-blocking. UI release checks do not depend on API compatibility version.
+
+## Premium motion pass (2.4.15)
+Modern spread uses curved perspective dealing and an opaque decorative foil/edge overlay. Original UI remains unchanged; reduced motion suppresses the animated highlight. Long-press preview returns to the current card bounds after viewport changes. No new dependency or changes to draw results, spread geometry, voice or API. Verify actual iPhone and desktop captures before claiming visual acceptance.

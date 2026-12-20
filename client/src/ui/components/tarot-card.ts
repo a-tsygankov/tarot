@@ -56,6 +56,12 @@ export class TarotCard extends LitElement {
             .card-frame.two-sided { perspective: 850px; overflow: visible; background: transparent; border-color: transparent; }
             .card-frame.two-sided .flip-face { overflow: hidden; border-radius: inherit; }
             .card-frame.two-sided .flip-stage { border-radius: inherit; }
+            .card-frame { position: relative; }
+            .foil { position:absolute; inset:0; pointer-events:none; border-radius:inherit; overflow:hidden; box-shadow: inset 0 0 0 1px rgba(240,216,120,.25), inset 0 2px 2px rgba(255,240,197,.15); }
+            .foil::after { content:''; position:absolute; inset:-60%; background:linear-gradient(115deg,transparent 36%,rgba(255,220,137,.10) 45%,rgba(255,248,211,.25) 50%,transparent 63%); transform:translateX(-65%); }
+            .card-shell:hover .foil::after, .card-shell:focus-within .foil::after { animation:foil-pass 1.1s ease-out both; }
+            @keyframes foil-pass { to { transform:translateX(65%); } }
+            @media(prefers-reduced-motion:reduce){.foil::after{animation:none!important;transform:none;opacity:0}}
             .card-frame svg {
                 width: 100%;
                 height: 100%;
@@ -163,6 +169,7 @@ export class TarotCard extends LitElement {
     @property() face: CardFace = 'back';
     @property({ type: Boolean }) twoSided = false;
     @property({ type: Boolean }) experimentalPreview = false;
+    @property({ type: Boolean }) premiumSurface = false;
     @property() previewPace: RevealPace = 'slow';
     @property() size: CardSize = 'spread';
     @property({ type: Boolean, attribute: 'preview-enabled' }) previewEnabled = false;
@@ -208,10 +215,10 @@ export class TarotCard extends LitElement {
                 <div class="card-frame ${this.twoSided && this.face === 'front' ? 'two-sided' : ''}">
                     ${this.twoSided && this.face === 'front' ? html`
                         <div class="flip-stage">
-                            <div class="flip-face">${unsafeHTML(this.renderFaceSvg(200, 345))}</div>
-                            <div class="flip-face flip-back" aria-hidden="true">${unsafeHTML(cardBackSvg(200, 345))}</div>
+                            <div class="flip-face">${unsafeHTML(this.renderFaceSvg(200, 345))}${this.premiumSurface ? html`<span class="foil" aria-hidden="true"></span>` : nothing}</div>
+                            <div class="flip-face flip-back" aria-hidden="true">${unsafeHTML(cardBackSvg(200, 345))}${this.premiumSurface ? html`<span class="foil" aria-hidden="true"></span>` : nothing}</div>
                         </div>
-                    ` : unsafeHTML(this.renderFaceSvg(200, 345))}
+                    ` : html`${unsafeHTML(this.renderFaceSvg(200, 345))}${this.premiumSurface ? html`<span class="foil" aria-hidden="true"></span>` : nothing}`}
                 </div>
                 ${this.showMeta && this.face === 'front' ? html`
                     <div class="card-meta">
@@ -441,7 +448,7 @@ export class TarotCard extends LitElement {
         for (const animation of this.previewAnimations) animation.cancel();
         this.previewAnimations = [];
         if (!card || !overlay || typeof card.animate !== 'function' || !this.previewMotionDuration) return;
-        const rect = card.getBoundingClientRect(), origin = this.previewOrigin;
+        const rect = card.getBoundingClientRect(), origin = this.renderRoot.querySelector('.card-frame')?.getBoundingClientRect() ?? this.previewOrigin;
         const dx = origin ? origin.left + origin.width / 2 - rect.left - rect.width / 2 : 0;
         const dy = origin ? origin.top + origin.height / 2 - rect.top - rect.height / 2 : 0;
         const scale = origin && rect.width ? Math.min(1, this.width / rect.width) : .45;
