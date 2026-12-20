@@ -1,3 +1,24 @@
+# Handoff — 2026-12-20: dashboard speed and consistency (client 2.4.14, worker 2.4.10)
+
+What changed:
+- Dashboard reads one cached **snapshot** (`cache/dashboard/{workerVersion}/snapshot.json`)
+  of user/game/turn metadata and derives 1d/3d/7d/30d from it, so ranges agree and
+  switching ranges is one R2 GET. Snapshots older than 5 min are served at once
+  (`stale: true`) while `ctx.waitUntil` rebuilds; `force=1` rebuilds first.
+  Aggregation is a pure function in `services/dashboard-aggregator.ts` (tested).
+- Top languages, daily series and Active Today now come from the same entities,
+  not the racy `analytics/daily/*` and `indexes/active-users/*` counters.
+- Users table lists everyone with a reading in range, even with stale/missing user metadata.
+- Response adds `generatedAt`, `stale`, `missingMetadata`; the client shows "Data as of"
+  and a warning when entities lack metadata (run the metadata backfill).
+- User and location detail no longer GET every game/session body (subrequest cap);
+  `resolveUid` uses a key-prefix list; `listDocuments` paginates.
+- Schema upgrade keeps customMetadata when rewriting entities, is checked once per
+  isolate, and a failure no longer 500s every request (retried after 10 min).
+
+Not done (see plan): cron-built snapshot, batched schema upgrade, `prompts.test.ts`
+failures, `app.latest` comparing the client to the worker version.
+
 # Handoff — 2026-05-31
 
 Dashboard performance + correctness + structural cleanup. Five PRs landed in a

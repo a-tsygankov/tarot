@@ -115,7 +115,12 @@ export async function handleSchemaMigrate(request: Request, env: Env): Promise<R
                 }
 
                 const migrated = await service.lazyMigrate(doc);
-                await env.R2.put(key, JSON.stringify(migrated));
+                // Keep (or rebuild) customMetadata so the dashboard still sees the entity.
+                const builder = Object.entries(META_BUILDERS).find(([p]) => key.startsWith(p))?.[1];
+                await env.R2.put(key, JSON.stringify(migrated), {
+                    httpMetadata: { contentType: 'application/json' },
+                    customMetadata: builder ? builder(migrated) : obj.customMetadata,
+                });
                 processed++;
             } catch (err) {
                 failed++;

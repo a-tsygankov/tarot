@@ -1,5 +1,5 @@
 import type { Env } from '../env.js';
-import type { GameDocument, SessionDocument, TurnDocument, UserDocument } from '@shared/contracts/entity-contracts.js';
+import type { GameDocument, SessionDocument, TurnDocument } from '@shared/contracts/entity-contracts.js';
 
 export function requireAdmin(request: Request, env: Env): Response | null {
     const authKey = request.headers.get('X-Admin-Key');
@@ -19,11 +19,19 @@ export async function loadJson<T>(bucket: R2Bucket, key: string): Promise<T | nu
     return await object.json() as T;
 }
 
+/**
+ * GET every document under `prefix` (all pages). One subrequest per object,
+ * so only use it for small prefixes; prefer `listWithMetadata` for scans.
+ */
 export async function listDocuments<T>(bucket: R2Bucket, prefix: string): Promise<T[]> {
-    const list = await bucket.list({ prefix, limit: 1000 });
-    const docs = await Promise.all(
-        list.objects.map(async ({ key }) => loadJson<T>(bucket, key)),
-    );
+    const keys: string[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = await bucket.list({ prefix, limit: 1000, cursor });
+        keys.push(...page.objects.map(o => o.key));
+        cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    const docs = await Promise.all(keys.map(key => loadJson<T>(bucket, key)));
     return docs.filter(doc => doc !== null) as T[];
 }
 
@@ -38,8 +46,10 @@ export async function resolveUid(bucket: R2Bucket, uidOrFragment: string): Promi
         return trimmed;
     }
 
-    const users = await listDocuments<UserDocument>(bucket, 'entities/users/');
-    return users.find(user => user.uid.startsWith(trimmed))?.uid ?? null;
+    // Prefix match on the key itself: one list call, no body GETs.
+    const page = await bucket.list({ prefix: `entities/users/${trimmed}`, limit: 1 });
+    const key = page.objects[0]?.key;
+    return key ? key.slice('entities/users/'.length, -'.json'.length) : null;
 }
 
 export function summarizeGame(game: GameDocument) {
@@ -81,9 +91,7 @@ export function summarizeSession(
     };
 }
 
-export function buildLocationKey(city: string | null, country: string | null): string {
-    return encodeURIComponent(`${city ?? ''}|${country ?? ''}`);
-}
+export { buildLocationKey } from '../services/dashboard-aggregator.js';
 
 export function parseLocationKey(raw: string): { city: string | null; country: string | null } {
     const [city, country] = decodeURIComponent(raw).split('|');
