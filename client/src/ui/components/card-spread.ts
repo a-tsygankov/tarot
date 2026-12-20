@@ -81,6 +81,11 @@ export class CardSpread extends LitElement {
                 padding: 1em 1rem 0;
             }
 
+            .spread-container { position:relative; isolation:isolate; }
+            .ritual-atmosphere { position:absolute; inset:3rem 0 auto; height: min(52vh,440px); pointer-events:none; z-index:-1; overflow:hidden; background:radial-gradient(ellipse at 50% 45%, rgba(194,151,83,.11), transparent 70%); }
+            .ritual-atmosphere i { position:absolute; width:3px; height:3px; border-radius:50%; background:var(--gold,#c9a84c); opacity:.35; animation:ritual-drift 7s ease-in-out infinite alternate; }
+            @keyframes ritual-drift { from{transform:translateY(10px);opacity:.12} to{transform:translateY(-15px);opacity:.55} }
+            @media(prefers-reduced-motion:reduce){.ritual-atmosphere i{animation:none;opacity:.18}}
             .cards-row {
                 display: flex;
                 gap: 0.8em;
@@ -305,6 +310,7 @@ export class CardSpread extends LitElement {
 
         return html`
             <div class="spread-container">
+                ${this.experimentalUi && this.arrivalStyle === 'starlight' ? html`<div class="ritual-atmosphere" aria-hidden="true">${Array.from({length:12},(_,i)=>html`<i style=${`left:${8+(i*37)%85}%;top:${10+(i*23)%78}%;animation-delay:${-i*.6}s`}></i>`)}</div>` : ''}
                 <div class="display-text spread-title" style="font-size:1.1em;">
                     ${this._spreadSize}-Card Spread
                 </div>
