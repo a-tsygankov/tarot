@@ -405,6 +405,7 @@ export class CardSpread extends LitElement {
                         .showMeta=${true}
                         .previewEnabled=${true}
                         .experimentalPreview=${this.experimentalUi}
+                        .premiumSurface=${this.experimentalUi}
                         .previewPace=${this.revealPace}
                         .audioCueService=${this.services.audioCueService}
                         .width=${this._pixelValue(cardLayout.width)}
@@ -428,6 +429,7 @@ export class CardSpread extends LitElement {
                     .position=${position}
                     .previewEnabled=${true}
                         .experimentalPreview=${this.experimentalUi}
+                        .premiumSurface=${this.experimentalUi}
                         .previewPace=${this.revealPace}
                     .audioCueService=${this.services.audioCueService}
                     .activateOnTap=${canDeal}
