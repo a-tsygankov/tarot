@@ -2,7 +2,8 @@ import type { TraitValueMap, UserContextPayload, UserTraitsPayload } from '@shar
 import type { ActiveSchemaDocument, GameDocument, TurnDocument, UserDocument } from '@shared/contracts/entity-contracts.js';
 import { WORKER_CONFIG } from '../config.js';
 import { R2SchemaRepository } from '../repositories/schema-repository.js';
-import { r2GetJson, r2PutJson } from './r2-adapter.js';
+import { r2GetJson, r2PutJson, r2PutJsonWithMeta } from './r2-adapter.js';
+import { buildGameMetadata, buildTurnMetadata, buildUserMetadata } from './entity-metadata.js';
 import { sanitizeTraitMap } from './prompt-safety.js';
 
 const TARGET_VERSION = WORKER_CONFIG.schemaVersion;
@@ -11,6 +12,17 @@ const GAME_PREFIX = 'entities/games/';
 const TURN_PREFIX = 'entities/turns/';
 const TRAITS_PREFIX = 'entities/user-traits/';
 
+/** Don't re-run a failed upgrade inline more often than this. */
+const FAILED_RETRY_MS = 10 * 60 * 1000;
+/** A 'running' upgrade older than this is assumed dead (its isolate was killed). */
+const RUNNING_STALE_MS = 15 * 60 * 1000;
+
+/**
+ * Set once this isolate has seen the target schema completed, so later
+ * requests skip the two R2 GETs that check it.
+ */
+let verifiedVersion: string | null = null;
+
 export class SchemaUpgradeService {
     constructor(
         private readonly r2: R2Bucket,
@@ -18,15 +30,23 @@ export class SchemaUpgradeService {
     ) {}
 
     async ensureCurrentSchema(): Promise<void> {
+        if (verifiedVersion === TARGET_VERSION) {
+            return;
+        }
         const active = await this.ensureActiveSchema();
         const upgradeState = await this.schemaRepo.getUpgradeState(TARGET_VERSION);
         const previousStartedAt = typeof upgradeState?.startedAt === 'string'
             ? upgradeState.startedAt
             : new Date().toISOString();
         if (active.schemaVersion === TARGET_VERSION && upgradeState?.status === 'completed') {
+            verifiedVersion = TARGET_VERSION;
             return;
         }
-        if (upgradeState?.status === 'running') {
+        const ageOf = (iso: unknown) => typeof iso === 'string' ? Date.now() - new Date(iso).getTime() : Infinity;
+        if (upgradeState?.status === 'running' && ageOf(upgradeState.startedAt) < RUNNING_STALE_MS) {
+            return;
+        }
+        if (upgradeState?.status === 'failed' && ageOf(upgradeState.completedAt) < FAILED_RETRY_MS) {
             return;
         }
 
@@ -54,6 +74,7 @@ export class SchemaUpgradeService {
                 completedAt: new Date().toISOString(),
                 sourceSchemaVersion: active.schemaVersion,
             });
+            verifiedVersion = TARGET_VERSION;
         } catch (error) {
             await this.schemaRepo.putUpgradeState(TARGET_VERSION, {
                 version: TARGET_VERSION,
@@ -106,7 +127,8 @@ export class SchemaUpgradeService {
                 userTraitsId: payload.id,
             };
             delete (upgraded as UserDocument & { traits?: unknown }).traits;
-            await r2PutJson(this.r2, `${USER_PREFIX}${user.uid}.json`, upgraded);
+            // Entity rewrites must keep customMetadata, or the dashboard loses them.
+            await r2PutJsonWithMeta(this.r2, `${USER_PREFIX}${user.uid}.json`, upgraded, buildUserMetadata(upgraded));
         }
 
         return result;
@@ -139,7 +161,7 @@ export class SchemaUpgradeService {
                 delete (upgraded.originalRequest!.userContext as UserContextPayload & { traits?: unknown }).traits;
             }
 
-            await r2PutJson(this.r2, `${GAME_PREFIX}${game.gameId}.json`, upgraded);
+            await r2PutJsonWithMeta(this.r2, `${GAME_PREFIX}${game.gameId}.json`, upgraded, buildGameMetadata(upgraded));
         }
     }
 
@@ -155,7 +177,7 @@ export class SchemaUpgradeService {
                 legacyDelta.traits = this.normalizeLegacyTraits(legacyDelta.traits);
                 upgraded.userContextDelta = legacyDelta;
             }
-            await r2PutJson(this.r2, `${TURN_PREFIX}${turn.gameId}/${turn.turnNumber}.json`, upgraded);
+            await r2PutJsonWithMeta(this.r2, `${TURN_PREFIX}${turn.gameId}/${turn.turnNumber}.json`, upgraded, buildTurnMetadata(upgraded));
         }
     }
 

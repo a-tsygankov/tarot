@@ -70,7 +70,7 @@ export const CONFIG = {
         eventsPerMinute: 100,
     },
 
-    version: '2.4.13',
+    version: '2.4.14',
     apiVersion: '2.0',
     debugTripleTapMs: 2000,
 } as const;

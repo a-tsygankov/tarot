@@ -2,13 +2,15 @@
 
 ## Versioning
 
-Every PR that ships user-visible or behavioral change must bump the patch
-version in all four version sites together:
+Every PR that ships user-visible or behavioral change bumps the patch
+version of each module it changes, once (shared standard: modules are
+versioned independently). The version sites are:
 
-- `client/package.json` → `version`
-- `client/src/app/config.ts` → `version`
-- `workers/tarot-api/package.json` → `version`
-- `workers/tarot-api/src/config.ts` → `WORKER_CONFIG.version`
+- Client: `client/package.json` → `version`, `client/package-lock.json`
+  root `version` (both entries), and `client/src/app/config.ts` → `version`
+- Worker: `workers/tarot-api/package.json` → `version`,
+  `workers/tarot-api/package-lock.json` root `version` (both entries), and
+  `workers/tarot-api/src/config.ts` → `WORKER_CONFIG.version`
 
 Schema version (`WORKER_CONFIG.schemaVersion` in `workers/tarot-api/src/config.ts`)
 follows the `YYYY.MM.DD-NN` scheme — bump the trailing `-NN` for same-day
@@ -16,8 +18,14 @@ revisions, or set the date to today with `-01` for a new day. Bumping it
 re-runs the upgrade pipeline in `schema-upgrade-service.ts` (currently
 idempotent: `runUserTraitsUpgrade`).
 
-Keep the client and worker `version` values in lockstep — they're displayed
-together in the dashboard ("v2.4.1") and used for compatibility checks.
+Client and worker versions move independently (for example client 2.4.14
+with worker 2.4.10). The dashboard shows both; compatibility is checked with
+`WORKER_CONFIG.minClientVersion` / `apiVersion`, not by equal versions.
+
+Bumping `schemaVersion` re-runs the upgrade pipeline inside a live request.
+It GETs and PUTs every user, game and turn, which likely exceeds
+Cloudflare's 1000-subrequest limit at current data volume. Don't bump it
+until that pipeline is batched (see the dashboard plan in handoff.md).
 
 ## Migrations for schema and index changes
 

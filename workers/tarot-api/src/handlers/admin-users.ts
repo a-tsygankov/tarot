@@ -1,6 +1,8 @@
 import type { Env } from '../env.js';
 import type { GameDocument, SessionDocument, TurnDocument, UserDocument, UserTraitsDocument } from '@shared/contracts/entity-contracts.js';
 import { R2UserRepository } from '../repositories/user-repository.js';
+import { listWithMetadata } from '../services/r2-adapter.js';
+import { parseGameMeta, parseUserMeta, type GameSummary, type UserSummary } from '../services/entity-metadata.js';
 import {
     buildLocationKey,
     listDocuments,
@@ -9,7 +11,6 @@ import {
     requireAdmin,
     resolveUid,
     summarizeGame,
-    summarizeSession,
 } from './admin-helpers.js';
 
 /**
@@ -60,32 +61,38 @@ export async function handleAdminUserDetail(request: Request, env: Env, uidFragm
             return Response.json({ error: 'User not found' }, { status: 404 });
         }
 
-        const user = await loadJson<UserDocument>(env.R2, `entities/users/${uid}.json`);
+        // Find this user's games from list metadata (no body GETs for other
+        // users' games) plus the per-user index, which also covers games
+        // written before metadata existed. Then GET only this user's games.
+        const [user, gameEntities, userGamesIndex, userTraits] = await Promise.all([
+            loadJson<UserDocument>(env.R2, `entities/users/${uid}.json`),
+            listWithMetadata(env.R2, 'entities/games/'),
+            loadJson<Array<{ id: string }>>(env.R2, `indexes/user-games/${uid}.json`).catch(() => null),
+            loadJson<UserTraitsDocument>(env.R2, `entities/user-traits/traits-${uid}.json`),
+        ]);
         if (!user) {
             return Response.json({ error: 'User not found' }, { status: 404 });
         }
 
-        const [allGames, allSessions, userTraits] = await Promise.all([
-            listDocuments<GameDocument>(env.R2, 'entities/games/'),
-            listDocuments<SessionDocument>(env.R2, 'entities/sessions/'),
-            loadJson<UserTraitsDocument>(env.R2, `entities/user-traits/traits-${uid}.json`),
-        ]);
-
-        const userGames = allGames
-            .filter(game => game.uid === uid)
+        const gameIds = new Set<string>();
+        for (const e of gameEntities) {
+            const meta = parseGameMeta(e.meta);
+            if (meta?.uid === uid) gameIds.add(meta.gameId);
+        }
+        for (const entry of userGamesIndex ?? []) {
+            if (entry?.id) gameIds.add(entry.id);
+        }
+        const userGames = (await Promise.all(
+            Array.from(gameIds, id => loadJson<GameDocument>(env.R2, `entities/games/${id}.json`)),
+        ))
+            .filter((game): game is GameDocument => game !== null && game.uid === uid)
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        const userSessions = allSessions
-            .filter(session => session.uid === uid)
-            .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-        const turns = await Promise.all(
-            userGames.flatMap(game =>
-                Array.from({ length: game.turnCount + 1 }, (_, index) =>
-                    loadJson<TurnDocument>(env.R2, `entities/turns/${game.gameId}/${index + 1}.json`),
-                ),
-            ),
-        );
-        const userTurns = turns.filter((turn): turn is TurnDocument => turn !== null);
+        // Sessions are no longer shown; only the latest one is read for the device line.
+        const latestSessionId = userGames.at(-1)?.sessionId;
+        const latestSession = latestSessionId
+            ? await loadJson<SessionDocument>(env.R2, `entities/sessions/${latestSessionId}.json`).catch(() => null)
+            : null;
 
         const locationMap = new Map<string, { country: string | null; city: string | null; timezone: string | null; lastSeen: string }>();
         for (const game of userGames) {
@@ -104,23 +111,17 @@ export async function handleAdminUserDetail(request: Request, env: Env, uidFragm
             }
         }
 
-        const sessions = userSessions.map(session => {
-            const sessionGames = userGames.filter(game => game.sessionId === session.sessionId);
-            const sessionTurns = userTurns.filter(turn => turn.uid === uid && sessionGames.some(game => game.gameId === turn.gameId));
-            return summarizeSession(session, sessionGames, sessionTurns);
-        }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
         return Response.json({
             user: {
                 ...user,
                 userTraits: userTraits?.traits ?? {},
-                latestDevice: userSessions.at(-1)?.device ?? null,
+                latestDevice: latestSession?.device ?? null,
             },
             games: userGames.slice().reverse().map(summarizeGame),
-            sessions,
+            sessions: [],
             locations: Array.from(locationMap.values()).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
             totalGames: userGames.length,
-            totalSessions: userSessions.length,
+            totalSessions: new Set(userGames.map(game => game.sessionId)).size,
         });
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -236,40 +237,41 @@ export async function handleAdminLocationDetail(request: Request, env: Env, loca
 
     try {
         const target = parseLocationKey(locationKey);
-        const [allGames, allSessions, allUsers, allUserTraits] = await Promise.all([
-            listDocuments<GameDocument>(env.R2, 'entities/games/'),
-            listDocuments<SessionDocument>(env.R2, 'entities/sessions/'),
-            listDocuments<UserDocument>(env.R2, 'entities/users/'),
-            listDocuments<UserTraitsDocument>(env.R2, 'entities/user-traits/'),
+        // Metadata listings only (two list calls), then traits for the matched users.
+        const [gameEntities, userEntities] = await Promise.all([
+            listWithMetadata(env.R2, 'entities/games/'),
+            listWithMetadata(env.R2, 'entities/users/'),
         ]);
-        const traitsByUserId = new Map(allUserTraits.map(doc => [doc.userId, doc]));
+        const allUsers = userEntities
+            .map(e => parseUserMeta(e.meta))
+            .filter((u): u is UserSummary => u !== null);
+        const userByUid = new Map(allUsers.map(u => [u.uid, u]));
 
-        const matchesLocation = (city: string | null, country: string | null) =>
-            (city ?? null) === target.city && (country ?? null) === target.country;
+        const games = gameEntities
+            .map(e => parseGameMeta(e.meta))
+            .filter((g): g is GameSummary => g !== null && (g.city ?? null) === target.city && (g.country ?? null) === target.country)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-        const games = allGames
-            .filter(game => matchesLocation(game.location?.city ?? null, game.location?.country ?? null))
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        const gameSessionIds = new Set(games.map(game => game.sessionId));
-        const sessions = allSessions
-            .filter(session => matchesLocation(session.city, session.country) || gameSessionIds.has(session.sessionId))
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        const userIds = new Set([...games.map(game => game.uid), ...sessions.map(session => session.uid)]);
-        const users = allUsers
-            .filter(user => userIds.has(user.uid))
-            .map(user => ({
-                uid: user.uid,
-                name: user.name,
-                alias: user.adminAlias ?? null,
-                lastCity: user.locations.lastCity,
-                lastCountry: user.locations.lastCountry,
-                totalReadings: user.stats.totalReadings,
-                userTraits: traitsByUserId.get(user.uid)?.traits ?? {},
-            }))
+        const userIds = Array.from(new Set(games.map(game => game.uid)));
+        const traits = await Promise.all(
+            userIds.map(id => loadJson<UserTraitsDocument>(env.R2, `entities/user-traits/traits-${id}.json`).catch(() => null)),
+        );
+        const traitsByUserId = new Map(userIds.map((id, i) => [id, traits[i]]));
+
+        const users = userIds
+            .map(id => {
+                const user = userByUid.get(id);
+                return {
+                    uid: id,
+                    name: user?.name ?? null,
+                    alias: user?.adminAlias ?? null,
+                    lastCity: user?.lastCity ?? null,
+                    lastCountry: user?.lastCountry ?? null,
+                    totalReadings: user?.totalReadings ?? games.filter(g => g.uid === id).length,
+                    userTraits: traitsByUserId.get(id)?.traits ?? {},
+                };
+            })
             .sort((a, b) => b.totalReadings - a.totalReadings);
-
-        const nameByUid = new Map(allUsers.map(user => [user.uid, user.name]));
-        const aliasByUid = new Map(allUsers.map(user => [user.uid, user.adminAlias ?? null]));
 
         return Response.json({
             location: {
@@ -277,18 +279,21 @@ export async function handleAdminLocationDetail(request: Request, env: Env, loca
                 city: target.city,
                 country: target.country,
             },
-            sessions: sessions.map(session => {
-                const sessionGames = games.filter(game => game.sessionId === session.sessionId);
-                return {
-                    ...summarizeSession(session, sessionGames, []),
-                    userName: nameByUid.get(session.uid) ?? null,
-                    userAlias: aliasByUid.get(session.uid) ?? null,
-                };
-            }),
+            sessions: [],
             games: games.map(game => ({
-                ...summarizeGame(game),
-                userName: nameByUid.get(game.uid) ?? null,
-                userAlias: aliasByUid.get(game.uid) ?? null,
+                gameId: game.gameId,
+                uid: game.uid,
+                sessionId: game.sessionId,
+                spreadType: game.spreadType,
+                question: game.question,
+                topic: game.topic,
+                language: game.language,
+                tone: game.tone,
+                turnCount: game.turnCount,
+                createdAt: game.createdAt,
+                location: { city: game.city, country: game.country, timezone: null },
+                userName: userByUid.get(game.uid)?.name ?? null,
+                userAlias: userByUid.get(game.uid)?.adminAlias ?? null,
             })),
             users,
         });

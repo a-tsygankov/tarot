@@ -167,9 +167,10 @@ export class DashboardPanelLite extends LitElement {
                         ${cooldown > 0 ? `Refresh (${cooldown}s)` : 'Refresh'}
                     </button>
                 </div>
-                ${this.lastRefresh ? html`<div class="subtle">Updated ${this.lastRefresh}</div>` : nothing}
+                ${this.lastRefresh ? html`<div class="subtle">${this.freshnessLabel(d)}</div>` : nothing}
             </div>
             ${this.error ? html`<div class="error">${this.error}</div>` : nothing}
+            ${this.missingMetadataNote(d)}
             <div class="stats">
                 ${this.stat(totals?.users?.total, totals?.users?.scope, 'Users')}
                 ${this.stat(totals?.readings?.total, totals?.readings?.scope, 'Readings')}
@@ -298,6 +299,20 @@ export class DashboardPanelLite extends LitElement {
             <div class="panel"><div class="section">Readings</div><div class="table-wrap"><table><thead><tr><th>Reading</th><th>User</th><th>Question</th></tr></thead><tbody>${this.getArr(d, 'games').map((g: any) => html`<tr><td><button class="linkish" @click=${() => this.openDetail('reading', g.gameId)}>${g.gameId}</button></td><td><button class="linkish" @click=${() => this.openDetail('user', g.uid)}>${this.userLabel(g.userName, g.uid, g.userAlias)}</button></td><td>${g.question ?? '-'}</td></tr>`)}</tbody></table></div></div>`;
     }
 
+    private freshnessLabel(d: JsonMap): string {
+        const generatedAt = typeof d.generatedAt === 'string' ? new Date(d.generatedAt) : null;
+        if (!generatedAt || Number.isNaN(generatedAt.getTime())) return `Updated ${this.lastRefresh}`;
+        const asOf = generatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return d.stale ? `Data as of ${asOf} · newer data on next refresh` : `Data as of ${asOf}`;
+    }
+    private missingMetadataNote(d: JsonMap) {
+        const m = this.getObj(d, 'missingMetadata');
+        const parts = [['users', m?.users], ['readings', m?.readings], ['turns', m?.turns]]
+            .filter(([, n]) => Number(n) > 0)
+            .map(([label, n]) => `${n} ${label}`);
+        if (!parts.length) return nothing;
+        return html`<div class="error">Not counted: ${parts.join(', ')} have no index metadata yet. Run the metadata backfill (<code>/api/admin/reindex</code>, type "metadata") to include them.</div>`;
+    }
     private stat(value: unknown, scopeOrLabel: unknown, maybeLabel?: string) {
         const scope = typeof maybeLabel === 'string' ? scopeOrLabel as number | string | undefined : undefined;
         const label = typeof maybeLabel === 'string' ? maybeLabel : scopeOrLabel as string;
@@ -344,27 +359,45 @@ export class DashboardPanelLite extends LitElement {
 
     private async validateAndLoad(key: string): Promise<void> {
         this.validating = true; this.error = '';
+        this.adminKey = key;
+        // Check the key and load the dashboard in parallel: one round trip instead of two.
+        const base = this.services?.config?.apiBase ?? '';
+        const dashboard = this.requestDashboard().then(
+            data => ({ data, error: null as unknown }),
+            error => ({ data: null, error }),
+        );
         try {
-            const base = this.services?.config?.apiBase ?? '';
             const response = await fetch(`${base}/api/admin/auth`, { method: 'POST', headers: { 'X-Admin-Key': key } });
             if (!response.ok) throw new Error('Invalid admin key');
-            this.authenticated = true; this.adminKey = key; localStorage.setItem(DashboardPanelLite.STORAGE_KEY, key); await this.fetchDashboard();
+            this.authenticated = true; localStorage.setItem(DashboardPanelLite.STORAGE_KEY, key);
+            this.loading = true;
+            const result = await dashboard;
+            if (result.data) this.applyDashboard(result.data);
+            else this.error = result.error instanceof Error ? result.error.message : String(result.error);
         } catch (error) {
             this.logout(); this.error = error instanceof Error ? error.message : String(error);
         } finally {
             this.validating = false;
+            this.loading = false;
         }
+    }
+
+    private requestDashboard(force = false): Promise<JsonMap> {
+        return this.fetchJson(`/api/admin/dashboard?days=${this.days}${force ? '&force=1' : ''}`);
+    }
+
+    private applyDashboard(data: JsonMap): void {
+        this.data = data;
+        this.lastRefresh = new Date().toLocaleTimeString();
+        this.lastRefreshAt = Date.now();
+        this.now = Date.now();
     }
 
     private fetchDashboard = async (options?: { force?: boolean }): Promise<void> => {
         if (!this.adminKey || this.loading) return;
         this.loading = true; this.error = '';
         try {
-            const force = options?.force ? '&force=1' : '';
-            this.data = await this.fetchJson(`/api/admin/dashboard?days=${this.days}${force}`);
-            this.lastRefresh = new Date().toLocaleTimeString();
-            this.lastRefreshAt = Date.now();
-            this.now = Date.now();
+            this.applyDashboard(await this.requestDashboard(options?.force));
         } catch (error) {
             this.error = error instanceof Error ? error.message : String(error);
         } finally {

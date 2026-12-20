@@ -56,7 +56,13 @@ export default {
         const schemaRepo = new R2SchemaRepository(env.R2);
         const schemaService = new SchemaService(schemaRepo);
         const schemaUpgradeService = new SchemaUpgradeService(env.R2, schemaRepo);
-        await schemaUpgradeService.ensureCurrentSchema();
+        // A failed upgrade is recorded and retried later; it must not turn
+        // every request into a 500.
+        try {
+            await schemaUpgradeService.ensureCurrentSchema();
+        } catch (err) {
+            console.error('Schema upgrade failed:', err instanceof Error ? err.message : err);
+        }
 
         // Compose dependencies
         const users = new R2UserRepository(env.R2);
@@ -119,7 +125,7 @@ export default {
                     ? Response.json({ valid: true })
                     : Response.json({ valid: false, error: 'Invalid admin key' }, { status: 401 });
             } else if (path === '/api/admin/dashboard' && request.method === 'GET') {
-                response = await handleDashboard(request, env);
+                response = await handleDashboard(request, env, ctx);
             } else if (path.startsWith('/api/admin/user/') && path.endsWith('/alias') && request.method === 'POST') {
                 const uid = path.slice('/api/admin/user/'.length, -'/alias'.length);
                 response = await handleAdminSetUserAlias(request, env, uid);
