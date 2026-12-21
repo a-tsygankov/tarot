@@ -1,8 +1,52 @@
-export const REVEAL_STYLES = ['classic', 'mystical', 'deal'] as const;
+export const REVEAL_STYLES = ['classic', 'lift', 'mystical', 'deal'] as const;
 export type RevealStyle = typeof REVEAL_STYLES[number];
 export const REVEAL_PACES = ['relaxed', 'slow', 'ceremonial'] as const;
 export type RevealPace = typeof REVEAL_PACES[number];
 export const REVEAL_DURATIONS: Record<RevealPace, number> = { relaxed: 1200, slow: 1900, ceremonial: 2800 };
+export const REVEAL_LABELS: Record<RevealStyle, string> = {
+    classic: 'Classic flip', lift: 'Lift and flip', mystical: 'Mystical light', deal: 'Physical deal',
+};
+
+/** Styles that turn the real two-sided card (back face to front face). */
+export function isTwoSidedReveal(style: RevealStyle): boolean {
+    return style === 'classic' || style === 'lift';
+}
+
+/** Two-sided flip of the card faces. Back at the start, front at the end. */
+export function flipKeyframes(style: RevealStyle): Keyframe[] {
+    if (style === 'lift') return [
+        // Hold face-down while the card comes off the table, turn in the air,
+        // then show the face before it is set back down.
+        { transform: 'rotateY(-180deg)' },
+        { transform: 'rotateY(-180deg)', offset: .2 },
+        { transform: 'rotateY(-90deg)', offset: .48 },
+        { transform: 'rotateY(0deg)', offset: .76 },
+        { transform: 'rotateY(0deg)' },
+    ];
+    return [
+        { transform: 'rotateY(-180deg)' },
+        { transform: 'rotateY(-90deg)', offset: .48 },
+        { transform: 'rotateY(0deg)' },
+    ];
+}
+
+/**
+ * Whole-card lift for the "lift" reveal: picked up off the table (rises and
+ * grows, shadow spreads), held while it turns, set back down at its original
+ * size and place. Opacity stays 1 throughout.
+ */
+export function liftKeyframes(): Keyframe[] {
+    // box-shadow, not filter: a filter would flatten the 3D faces in WebKit.
+    const down = '0 2px 4px rgba(0,0,0,.3)';
+    const up = '0 24px 30px rgba(0,0,0,.5)';
+    return [
+        { opacity: 1, transform: 'translateY(0) scale(1)', boxShadow: down, easing: 'cubic-bezier(.3,0,.2,1)' },
+        { opacity: 1, transform: 'translateY(-16px) scale(1.14)', boxShadow: up, offset: .22 },
+        { opacity: 1, transform: 'translateY(-18px) scale(1.15)', boxShadow: up, offset: .74, easing: 'cubic-bezier(.4,0,.6,1)' },
+        { opacity: 1, transform: 'translateY(1px) scale(.995)', boxShadow: down, offset: .94 },
+        { opacity: 1, transform: 'none', boxShadow: 'none' },
+    ];
+}
 
 export function revealKeyframes(style: RevealStyle): Keyframe[] {
     switch (style) {

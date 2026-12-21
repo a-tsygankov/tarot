@@ -1,5 +1,5 @@
 import { ARRIVAL_STYLES, type ArrivalStyle } from './card-motion.js';
-import { REVEAL_STYLES, REVEAL_PACES, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
+import { REVEAL_STYLES, REVEAL_PACES, REVEAL_DURATIONS, REVEAL_LABELS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { sharedStyles } from '../styles/shared.js';
@@ -330,7 +330,7 @@ export class SettingsPanel extends LitElement {
                                 ${REVEAL_STYLES.map(style => html`
                                     <button class="option-btn ${this.revealStyle === style ? 'selected' : ''}"
                                         aria-pressed=${this.revealStyle === style}
-                                        @click=${() => this._selectMotion('style', style)}>${({classic:'Classic flip', mystical:'Mystical light', deal:'Physical deal'})[style]}</button>
+                                        @click=${() => this._selectMotion('style', style)}>${REVEAL_LABELS[style]}</button>
                                 `)}
                             </div>
                             <div class="section-label" style="margin-top:1em">Spread arrival</div>

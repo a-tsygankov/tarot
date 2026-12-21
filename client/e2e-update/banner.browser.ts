@@ -29,3 +29,22 @@ test('real manifest matches bundled UI and dismisses update after touch reload',
  await expect(page).toHaveURL(/_ui_update=/);
  await expect(banner).toHaveCount(0);
 });
+
+test('iPhone standalone keeps home hero and spread headings below the status bar',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{configurable:true,get:()=>true}));
+ await page.goto('./');
+ const host=page.locator('tarot-app');
+ await expect(host).toHaveAttribute('ios-standalone','');
+ // WebKit can report a zero top inset in standalone mode; the 56px floor must still apply.
+ const hero=page.locator('.oracle-mark');
+ await expect(hero).toBeVisible();
+ expect((await hero.boundingBox())!.y).toBeGreaterThanOrEqual(56);
+ for (const choice of ['Past · Present · Future','Cross Spread']) {
+  await page.getByText(choice).first().tap();
+  const title=page.locator('.spread-title');
+  await expect(title).toBeVisible();
+  expect((await title.boundingBox())!.y).toBeGreaterThanOrEqual(56);
+  await page.screenshot({path:`test-results/iphone-standalone-${choice.startsWith('Past')?'3':'5'}-card.png`});
+  await page.getByRole('button',{name:'Home'}).tap();
+ }
+});

@@ -37,3 +37,32 @@ it('keeps card artwork fully opaque in every reveal and arrival keyframe', () =>
         expect(arrivalKeyframes(style,i,count).every(frame => frame.opacity === 1)).toBe(true);
     }
 });
+
+import { flipKeyframes, liftKeyframes, isTwoSidedReveal, REVEAL_LABELS } from './card-motion.js';
+
+describe('lift and flip reveal', () => {
+    it('is a labelled two-sided style', () => {
+        expect(REVEAL_STYLES).toContain('lift');
+        expect(isTwoSidedReveal('lift')).toBe(true);
+        expect(isTwoSidedReveal('mystical')).toBe(false);
+        for (const style of REVEAL_STYLES) expect(REVEAL_LABELS[style]).toBeTruthy();
+    });
+    it('rises and grows while turning, then settles at normal size', () => {
+        const lift = liftKeyframes();
+        expect(lift[0].transform).toBe('translateY(0) scale(1)');
+        const peak = lift.filter(f => typeof f.transform === 'string' && /scale\(1\.1\d\)/.test(f.transform));
+        expect(peak.length).toBeGreaterThan(0);
+        expect(lift.at(-1)?.transform).toBe('none');
+        expect(lift.every(f => f.opacity === 1)).toBe(true);
+        // No filter: it would flatten the 3D card faces in WebKit.
+        expect(lift.some(f => 'filter' in f)).toBe(false);
+    });
+    it('stays face-down until lifted and shows the face before setting down', () => {
+        const flip = flipKeyframes('lift');
+        expect(flip[0].transform).toBe('rotateY(-180deg)');
+        expect(flip[1]).toMatchObject({ transform: 'rotateY(-180deg)', offset: .2 });
+        const faceUp = flip.find(f => f.transform === 'rotateY(0deg)' && typeof f.offset === 'number');
+        expect(faceUp?.offset).toBeLessThan(.94);
+        expect(flip.at(-1)?.transform).toBe('rotateY(0deg)');
+    });
+});
