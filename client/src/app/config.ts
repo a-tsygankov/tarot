@@ -1,3 +1,5 @@
+import packageInfo from '../../package.json';
+
 /**
  * Single source of truth for all configurable values.
  * No hardcoded values in service or UI code.
@@ -70,7 +72,7 @@ export const CONFIG = {
         eventsPerMinute: 100,
     },
 
-    version: '2.4.14',
+    version: packageInfo.version,
     apiVersion: '2.0',
     debugTripleTapMs: 2000,
 } as const;

@@ -628,7 +628,6 @@ export class TarotApp extends LitElement {
 
     private _tapCount = 0;
     private _tapTimer: ReturnType<typeof setTimeout> | null = null;
-    private _bottomBarLastTouchMs = 0;
 
     override updated(): void {
         this.toggleAttribute('ios-standalone', this._isStandalone && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)));
@@ -681,7 +680,7 @@ export class TarotApp extends LitElement {
 
             ${this._showInstallHelp ? this._renderInstallHelp() : nothing}
 
-            <div class="bottom-bar" @touchend=${this._preventBottomBarDoubleTapZoom}>
+            <div class="bottom-bar">
                 ${this._showUiUpdate && this._availableUiRelease ? html`
                     <div class="ui-update-banner" role="status">
                         <span>UI update available <small>${CONFIG.version} → ${this._availableUiRelease.ui}</small></span>
@@ -953,13 +952,6 @@ export class TarotApp extends LitElement {
         this._showInstallHelp = false;
     };
 
-    private _preventBottomBarDoubleTapZoom(event: TouchEvent): void {
-        const now = Date.now();
-        if (now - this._bottomBarLastTouchMs < 350) {
-            event.preventDefault();
-        }
-        this._bottomBarLastTouchMs = now;
-    }
 
     /**
      * When language or tone changes mid-game, re-request the reading
