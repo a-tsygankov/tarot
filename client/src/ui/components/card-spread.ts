@@ -1,5 +1,5 @@
 import { arrivalKeyframes, arrivalTiming, type ArrivalStyle } from './card-motion.js';
-import { revealKeyframes, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
+import { revealKeyframes, isTwoSidedReveal, REVEAL_DURATIONS, type RevealStyle, type RevealPace } from './card-motion.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { sharedStyles } from '../styles/shared.js';
@@ -128,6 +128,7 @@ export class CardSpread extends LitElement {
 
             .card-slot.undealt, .card-slot.dealt { opacity: 1; }
             .cards-row.three-card .card-slot.dealt { z-index: 2; }
+            .card-slot.lifting, .cards-row.three-card .card-slot.lifting { z-index: 30; }
             .card-slot.undealt.active { cursor: pointer; }
             .spread-title { flex-shrink: 0; text-align: center; line-height: 1.35; }
 
@@ -403,7 +404,7 @@ export class CardSpread extends LitElement {
                 <div class="card-slot dealt" style=${slotStyle}>
                     <tarot-card
                         face="front"
-                        .twoSided=${this.experimentalUi && this.revealStyle === 'classic'}
+                        .twoSided=${this.experimentalUi && isTwoSidedReveal(this.revealStyle)}
                         size=${this._spreadSize === 1 ? 'insight' : 'spread'}
                         .cardName=${card.name}
                         .position=${card.position}
@@ -471,8 +472,16 @@ export class CardSpread extends LitElement {
         const signal = this._flipController.signal;
         void this.updateComplete.then(() => {
             if (signal.aborted || !this.experimentalUi || !this.isConnected || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            const target = this.renderRoot.querySelectorAll('.card-slot')[index]?.querySelector<TarotCard>('tarot-card');
-            if (!target || typeof target.animate !== 'function') return;
+            const slot = this.renderRoot.querySelectorAll<HTMLElement>('.card-slot')[index];
+            const target = slot?.querySelector<TarotCard>('tarot-card');
+            if (!slot || !target || typeof target.animate !== 'function') return;
+            if (this.revealStyle === 'lift') {
+                // Picked-up card passes over its neighbours, then returns to the normal stacking.
+                slot.classList.add('lifting');
+                void target.animateTwoSided(REVEAL_DURATIONS[this.revealPace], signal, 'lift')
+                    .finally(() => slot.classList.remove('lifting'));
+                return;
+            }
             if (this.revealStyle === 'classic') {
                 void target.animateTwoSided(REVEAL_DURATIONS[this.revealPace], signal);
                 return;

@@ -45,16 +45,32 @@ export class TarotApp extends LitElement {
                 position: relative;
                 overflow: hidden;
                 isolation: isolate;
-                /* Keep content clear of the Dynamic Island / notch when run as an
-                   iOS PWA (apple-mobile-web-app-status-bar-style: black-translucent
-                   makes the status bar overlay the app). */
-                box-sizing: border-box;
-                padding-top: env(safe-area-inset-top, 0px);
+                /* Top safe area (Dynamic Island / notch) when run as an iOS PWA:
+                   apple-mobile-web-app-status-bar-style: black-translucent makes
+                   the status bar overlay the app. The inset is applied inside the
+                   shadow tree (.screen, .status-scrim), never as host padding:
+                   the document's global "* { padding: 0 }" reset outranks :host
+                   rules, so host padding silently computed to 0. */
+                --app-safe-top: env(safe-area-inset-top, 0px);
             }
 
             :host([ios-standalone]) {
-                /* WebKit can report zero inset during standalone startup. */
-                padding-top: max(env(safe-area-inset-top, 0px), 56px);
+                /* WebKit can report a zero inset in standalone mode (startup,
+                   and iOS 26.1+ regressions), so keep a status-bar-sized floor. */
+                --app-safe-top: max(env(safe-area-inset-top, 0px), 56px);
+            }
+
+            /* Opaque strip behind the status bar so content scrolled under it
+               never shows through the clock and battery icons. */
+            .status-scrim {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: var(--app-safe-top);
+                background: linear-gradient(to bottom, rgba(10, 7, 20, 0.96) 70%, rgba(10, 7, 20, 0));
+                pointer-events: none;
+                z-index: 40;
             }
 
             .screen {
@@ -63,7 +79,7 @@ export class TarotApp extends LitElement {
                    corners (especially in landscape). Bottom inset keeps it
                    clear of the home indicator and the fixed bottom bar. */
                 padding:
-                    0
+                    var(--app-safe-top)
                     calc(1em + env(safe-area-inset-right, 0px))
                     calc(8rem + env(safe-area-inset-bottom, 0px))
                     calc(1em + env(safe-area-inset-left, 0px));
@@ -640,6 +656,7 @@ export class TarotApp extends LitElement {
     override render() {
         return html`
             <star-background></star-background>
+            <div class="status-scrim" aria-hidden="true"></div>
 
             <div class="screen ${this._showUiUpdate ? 'has-update' : ''}">
 

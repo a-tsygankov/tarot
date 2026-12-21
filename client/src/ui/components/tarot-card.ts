@@ -1,4 +1,4 @@
-import { REVEAL_DURATIONS, type RevealPace } from './card-motion.js';
+import { REVEAL_DURATIONS, flipKeyframes, liftKeyframes, type RevealPace, type RevealStyle } from './card-motion.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -231,23 +231,30 @@ export class TarotCard extends LitElement {
         `;
     }
 
-    async animateTwoSided(duration: number, signal: AbortSignal): Promise<void> {
+    /**
+     * Turns the two-sided card from its back to its face. `lift` also picks the
+     * whole card up (larger, raised shadow) while it turns and sets it back down;
+     * the caller keeps the card's slot above its neighbours while this runs.
+     */
+    async animateTwoSided(duration: number, signal: AbortSignal, style: RevealStyle = 'classic'): Promise<void> {
         await this.updateComplete;
         if (signal.aborted || !this.isConnected) return;
         const stage = this.renderRoot.querySelector<HTMLElement>('.flip-stage');
         const meta = this.renderRoot.querySelector<HTMLElement>('.card-meta');
+        const frame = this.renderRoot.querySelector<HTMLElement>('.card-frame');
         if (!stage || typeof stage.animate !== 'function') return;
-        const flip = stage.animate([
-            { transform: 'rotateY(-180deg)' },
-            { transform: 'rotateY(-90deg)', offset: .48 },
-            { transform: 'rotateY(0deg)' },
-        ], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
+        const lifted = style === 'lift';
+        const flip = stage.animate(flipKeyframes(style), { duration, easing: lifted ? 'linear' : 'cubic-bezier(.4,0,.2,1)' });
+        // The frame (not the shell) carries the lift, so tilt and offset stay owned by the shell.
+        const lift = lifted && frame && typeof frame.animate === 'function'
+            ? frame.animate(liftKeyframes(), { duration })
+            : undefined;
         const label = meta?.animate([
-            { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 },
+            { opacity: 0 }, { opacity: 0, offset: lifted ? .8 : .55 }, { opacity: 1 },
         ], { duration, easing: 'linear' });
-        const cancel = () => { flip.cancel(); label?.cancel(); };
+        const cancel = () => { flip.cancel(); lift?.cancel(); label?.cancel(); };
         signal.addEventListener('abort', cancel, { once: true });
-        try { await Promise.all([flip.finished, label?.finished]); }
+        try { await Promise.all([flip.finished, lift?.finished, label?.finished]); }
         catch { /* Cancellation settles to the actual revealed state. */ }
         finally { signal.removeEventListener('abort', cancel); }
     }

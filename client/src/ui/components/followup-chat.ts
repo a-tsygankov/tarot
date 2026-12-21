@@ -31,7 +31,7 @@ export class FollowupChat extends LitElement {
                 height: calc(
                     100dvh
                     - 60px
-                    - env(safe-area-inset-top, 0px)
+                    - var(--app-safe-top, env(safe-area-inset-top, 0px))
                     - env(safe-area-inset-bottom, 0px)
                 );
             }

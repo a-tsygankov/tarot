@@ -8,12 +8,14 @@ describe('standard motion settings', () => {
         try {
             await panel.updateComplete;
             const buttons = Array.from(panel.renderRoot.querySelectorAll<HTMLButtonElement>('[data-testid="experimental-ui-settings"] button'));
-            expect(buttons).toHaveLength(12);
+            expect(buttons).toHaveLength(13);
             expect(buttons.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent?.trim())).toEqual(['Modern','Classic flip','Cascade deal','slow · 1.9s']);
             let style = '', pace = '', arrival = '';
             panel.addEventListener('reveal-style-changed', e => style = (e as CustomEvent<string>).detail);
             panel.addEventListener('reveal-pace-changed', e => pace = (e as CustomEvent<string>).detail);
             panel.addEventListener('arrival-style-changed', e => arrival = (e as CustomEvent<string>).detail);
+            buttons.find(b => b.textContent?.includes('Lift and flip'))?.click();
+            expect(style).toBe('lift');
             buttons.find(b => b.textContent?.includes('Mystical light'))?.click();
             buttons.find(b => b.textContent?.includes('ceremonial'))?.click();
             buttons.find(b => b.textContent?.includes('Fan out'))?.click();
@@ -23,7 +25,7 @@ describe('standard motion settings', () => {
             panel.debugMode = false;
             await panel.updateComplete;
             expect(panel.experimentalUi).toBe(true);
-            expect(panel.renderRoot.querySelectorAll('[data-testid="experimental-ui-settings"] button')).toHaveLength(12);
+            expect(panel.renderRoot.querySelectorAll('[data-testid="experimental-ui-settings"] button')).toHaveLength(13);
         } finally { panel.remove(); }
     });
     it('keeps an original layout fallback', async () => {
