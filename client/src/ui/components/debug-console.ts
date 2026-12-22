@@ -34,7 +34,15 @@ export class DebugConsole extends LitElement {
                 bottom: 0;
                 left: 0;
                 right: 0;
-                max-height: 50vh;
+                width: min(100%, 480px);
+                margin-inline: auto;
+                height: min(48dvh, 420px);
+                max-height: calc(100dvh - max(env(safe-area-inset-top, 0px), 56px) - 12px);
+                box-sizing: border-box;
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                padding-left: env(safe-area-inset-left, 0px);
+                padding-right: env(safe-area-inset-right, 0px);
+                overflow: hidden;
                 background: rgba(8, 5, 14, 0.97);
                 border-top: 1.5px solid var(--border-bright, rgba(201, 168, 76, 0.5));
                 z-index: 200;
@@ -57,8 +65,7 @@ export class DebugConsole extends LitElement {
                 padding: 0.5em 0.8em;
                 background: rgba(20, 15, 30, 0.95);
                 border-bottom: 1px solid var(--border);
-                position: sticky;
-                top: 0;
+                flex: 0 0 auto;
             }
 
             .console-title {
@@ -74,7 +81,10 @@ export class DebugConsole extends LitElement {
             }
 
             .console-btn {
-                padding: 0.25em 0.6em;
+                padding: 0.4em 0.8em;
+                min-height: 44px;
+                min-width: 44px;
+                touch-action: manipulation;
                 border: 1px solid var(--border);
                 border-radius: 4px;
                 background: transparent;
@@ -90,10 +100,13 @@ export class DebugConsole extends LitElement {
             }
 
             .console-logs {
-                flex: 1;
+                flex: 1 1 0;
+                min-height: 0;
                 overflow-y: auto;
+                overscroll-behavior: contain;
+                touch-action: pan-y;
+                -webkit-overflow-scrolling: touch;
                 padding: 0.4em 0.8em;
-                max-height: 40vh;
             }
 
             .log-entry {
@@ -113,14 +126,19 @@ export class DebugConsole extends LitElement {
 
             .log-msg {
                 flex: 1;
+                min-width: 0;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
             }
 
+            .empty-logs { color: var(--text-dim); padding: 1em 0; line-height: 1.5; }
+            @media(prefers-reduced-motion: reduce) { .console-overlay { animation: none; } }
             .error-badge {
                 position: fixed;
-                bottom: 8px;
+                bottom: calc(76px + env(safe-area-inset-bottom, 0px));
                 right: 8px;
-                min-width: 18px;
-                height: 18px;
+                min-width: 44px;
+                height: 44px;
                 border-radius: 9px;
                 background: #c02020;
                 color: white;
@@ -148,6 +166,7 @@ export class DebugConsole extends LitElement {
     private _origGroup?: typeof console.group;
     private _origGroupEnd?: typeof console.groupEnd;
     private _intercepted = false;
+    private _followLatest = true;
 
     override connectedCallback(): void {
         super.connectedCallback();
@@ -161,40 +180,54 @@ export class DebugConsole extends LitElement {
 
     toggle(): void {
         this._open = !this._open;
-        if (this._open) this._errorCount = 0;
+        if (this._open) { this._errorCount = 0; this._followLatest = true; }
     }
 
     clear(): void {
         this._entries = [];
         this._errorCount = 0;
+        this._followLatest = true;
     }
 
     get isOpen(): boolean {
         return this._open;
     }
 
+    override updated(): void {
+        if (this._open && this._followLatest) {
+            const logs = this.renderRoot.querySelector('.console-logs');
+            if (logs) logs.scrollTop = logs.scrollHeight;
+        }
+    }
+
+    private _onScroll(event: Event): void {
+        const logs = event.currentTarget as HTMLElement;
+        this._followLatest = logs.scrollHeight - logs.scrollTop - logs.clientHeight < 24;
+    }
+
     override render() {
         // Show error badge when closed and errors exist
         if (!this._open && this._errorCount > 0) {
             return html`
-                <div class="error-badge" @click=${this.toggle}>
+                <button class="error-badge" aria-label="Open console, ${this._errorCount} warnings or errors" @click=${this.toggle}>
                     ${this._errorCount}
-                </div>
+                </button>
             `;
         }
 
         if (!this._open) return html``;
 
         return html`
-            <div class="console-overlay">
+            <div class="console-overlay" role="region" aria-label="In-app console">
                 <div class="console-toolbar">
                     <span class="console-title">IN-APP CONSOLE</span>
                     <div class="console-actions">
                         <button class="console-btn" @click=${this.clear}>CLEAR</button>
-                        <button class="console-btn" @click=${this.toggle}>✕</button>
+                        <button class="console-btn" aria-label="Close console" @click=${this.toggle}>✕</button>
                     </div>
                 </div>
-                <div class="console-logs">
+                <div class="console-logs" tabindex="0" aria-label="Console logs" @scroll=${this._onScroll}>
+                    ${this._entries.length === 0 ? html`<p class="empty-logs">No log entries yet. New messages will appear here.</p>` : ''}
                     ${this._entries.map(entry => html`
                         <div class="log-entry">
                             <span class="log-time">[${entry.time}]</span>
