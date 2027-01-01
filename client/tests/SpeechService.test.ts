@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFIG } from '../src/app/config.js';
 import { UserContext } from '../src/models/UserContext.js';
