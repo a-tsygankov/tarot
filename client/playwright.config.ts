@@ -13,7 +13,8 @@ export default defineConfig({
         baseURL: 'http://localhost:3000/tarot/',
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
-        video: 'retain-on-failure',
+        // Video needs Playwright's own ffmpeg, which CI does not install; the retry trace covers failures there.
+        video: process.env.CI ? 'off' : 'retain-on-failure',
         channel: process.env.PLAYWRIGHT_CHANNEL,
         // Cards ignore taps that land mid-deal; the suite checks the flow, not the motion.
         contextOptions: { reducedMotion: 'reduce' },
