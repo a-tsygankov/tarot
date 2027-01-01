@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { FallbackTtsService } from '../src/services/Tts/FallbackTtsService.js';
 import type { ITtsService } from '../src/services/Tts/ITtsService.js';

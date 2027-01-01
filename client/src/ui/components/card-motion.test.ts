@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { REVEAL_STYLES, REVEAL_PACES, REVEAL_DURATIONS, revealKeyframes } from './card-motion.js';
 describe('card motion presets', () => {

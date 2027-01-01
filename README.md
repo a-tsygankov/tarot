@@ -114,9 +114,9 @@ npm run test:e2e:install
 npm run test:e2e
 ```
 
-The Playwright config starts both local servers automatically:
-- Vite app: `http://localhost:3000/tarot/`
-- Wrangler worker: `http://127.0.0.1:8787`
+By default the tests stub the API, so only the Vite app (`http://localhost:3000/tarot/`) is started.
+Set `E2E_LIVE=1` to run against the local workers instead; the config then also starts Wrangler
+on `http://127.0.0.1:8787` and `http://127.0.0.1:8788`, and readings need an AI key in `.dev.vars`.
 
 ---
 

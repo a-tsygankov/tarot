@@ -7,6 +7,9 @@ on:
       - '.github/workflows/worker-check.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -22,6 +25,4 @@ jobs:
           cache-dependency-path: workers/tarot-api/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      # prompts.test.ts has 6 known failures against outdated prompt wording;
-      # run the suites that pass until it is brought up to date.
-      - run: npx vitest run tests/dashboard-aggregator.test.ts tests/response-parser.test.ts
+      - run: npm test

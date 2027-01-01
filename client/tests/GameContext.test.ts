@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.stubGlobal('crypto', { randomUUID: () => 'game-uuid-5678' });

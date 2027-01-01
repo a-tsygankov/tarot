@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test';
 
+const live = process.env.E2E_LIVE === '1';
+
+function readingBody(cardText: string, overall: string) {
+    return {
+        reading: {
+            cards: [{ position: 'Insight', name: 'The Fool', reading: cardText }],
+            overall,
+        },
+        contextUpdate: 'digest',
+        userContextDelta: { name: null, gender: null, birthdate: null, location: null, traits: {} },
+        userTraits: null,
+        provider: 'mock',
+        model: 'mock',
+    };
+}
+
+test.beforeEach(async ({ page }) => {
+    if (live) return;
+    await page.route('**/api/**', route => route.fulfill({ status: 404, json: {} }));
+    await page.route('**/api/reading', route => route.fulfill({ json: readingBody('Card text.', 'Overall text.') }));
+});
+
 test('home screen loads and can enter a spread', async ({ page }) => {
     await page.goto('/');
 
@@ -42,34 +64,10 @@ test('changing language or tone refreshes the reading in place', async ({ page }
 
     await page.route('**/api/reading', async route => {
         readingRequestCount += 1;
-        const body = readingRequestCount === 1
-            ? {
-                reading: {
-                    cards: [{ position: 'Insight', name: 'The Fool', reading: 'First description in English.' }],
-                    overall: 'First overall prediction.',
-                },
-                contextUpdate: 'digest-1',
-                userContextDelta: { name: null, gender: null, birthdate: null, location: null, traits: {} },
-                userTraits: null,
-                provider: 'mock',
-                model: 'mock-1',
-            }
-            : {
-                reading: {
-                    cards: [{ position: 'Insight', name: 'The Fool', reading: 'Updated description after settings change.' }],
-                    overall: 'Updated overall prediction.',
-                },
-                contextUpdate: 'digest-2',
-                userContextDelta: { name: null, gender: null, birthdate: null, location: null, traits: {} },
-                userTraits: null,
-                provider: 'mock',
-                model: 'mock-2',
-            };
-
         await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(body),
+            json: readingRequestCount === 1
+                ? readingBody('First description in English.', 'First overall prediction.')
+                : readingBody('Updated description after settings change.', 'Updated overall prediction.'),
         });
     });
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFIG } from '../src/app/config.js';
 import { GameContext } from '../src/models/GameContext.js';
